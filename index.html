@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cordillera Blanca — Backpacking Trips in Peru</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav class="nav" id="nav">
+    <div class="nav__inner">
+      <a href="#hero" class="nav__logo">Cordillera Blanca</a>
+      <ul class="nav__links">
+        <li><a href="#about">About</a></li>
+        <li><a href="#treks">Treks</a></li>
+        <li><a href="#practical">Plan Your Trip</a></li>
+        <li><a href="#footer">Contact</a></li>
+      </ul>
+      <button class="nav__hamburger" id="hamburger" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+    <ul class="nav__mobile" id="mobileMenu">
+      <li><a href="#about">About</a></li>
+      <li><a href="#treks">Treks</a></li>
+      <li><a href="#practical">Plan Your Trip</a></li>
+      <li><a href="#footer">Contact</a></li>
+    </ul>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero" id="hero">
+    <div class="hero__overlay"></div>
+    <div class="hero__content">
+      <p class="hero__label">Peru's Andes</p>
+      <h1 class="hero__title">Cordillera Blanca</h1>
+      <p class="hero__subtitle">
+        The world's highest tropical mountain range — a wilderness of glaciated peaks,
+        turquoise lakes, and ancient Andean culture waiting to be explored on foot.
+      </p>
+      <div class="hero__cta">
+        <a href="#treks" class="btn btn--primary">Explore Treks</a>
+        <a href="#about" class="btn btn--ghost">Learn More</a>
+      </div>
+    </div>
+    <div class="hero__stats">
+      <div class="stat">
+        <span class="stat__num">6,768m</span>
+        <span class="stat__label">Highest peak (Huascarán)</span>
+      </div>
+      <div class="stat">
+        <span class="stat__num">33</span>
+        <span class="stat__label">Peaks above 6,000m</span>
+      </div>
+      <div class="stat">
+        <span class="stat__num">663km²</span>
+        <span class="stat__label">Huascarán National Park</span>
+      </div>
+      <div class="stat">
+        <span class="stat__num">9</span>
+        <span class="stat__label">Featured treks</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="section about" id="about">
+    <div class="container">
+      <div class="about__grid">
+        <div class="about__text">
+          <span class="section__tag">The Region</span>
+          <h2 class="section__title">Where the Andes Meet the Sky</h2>
+          <p>
+            La Cordillera Blanca — "The White Range" — stretches 180 km through the Ancash
+            region of northern Peru, forming the backbone of one of the most spectacular
+            high-altitude trekking destinations on Earth. Designated a UNESCO Biosphere
+            Reserve and protected within Huascarán National Park, this range holds more
+            glaciated tropical peaks than anywhere else in the world.
+          </p>
+          <p>
+            Huaraz, the regional capital at 3,052 m, serves as the gateway. From here,
+            trekkers access a labyrinth of high passes, remote valleys, and crystalline
+            glacial lakes — many reachable with nothing more than a pack and a pair of
+            boots. Elevations on the popular routes regularly top 4,800 m, demanding
+            proper acclimatization but rewarding with views that few places on Earth
+            can match.
+          </p>
+          <div class="about__pills">
+            <span class="pill">Huascarán National Park</span>
+            <span class="pill">UNESCO Biosphere Reserve</span>
+            <span class="pill">Ancash Region</span>
+            <span class="pill">Huaraz Base</span>
+          </div>
+        </div>
+        <div class="about__cards">
+          <div class="info-card">
+            <div class="info-card__icon">&#9968;</div>
+            <h3>Best Season</h3>
+            <p>May – September (dry season). June and July offer the most stable conditions. Avoid December–March when trails flood.</p>
+          </div>
+          <div class="info-card">
+            <div class="info-card__icon">&#9978;</div>
+            <h3>Getting There</h3>
+            <p>Fly into Lima (LIM), then take an overnight bus (~8 h) or a 55-min flight to Anta Airport near Huaraz. Cruz del Sur and Movil Tours run quality overnight coaches.</p>
+          </div>
+          <div class="info-card">
+            <div class="info-card__icon">&#9873;</div>
+            <h3>Park Permits</h3>
+            <p>A Huascarán National Park entrance fee (~$30 USD for a multi-day pass) is required for all backcountry treks. Purchase in Huaraz or at trailheads.</p>
+          </div>
+          <div class="info-card">
+            <div class="info-card__icon">&#10018;</div>
+            <h3>Acclimatize First</h3>
+            <p>Spend 2–3 days in Huaraz before heading out. Day hikes to Laguna 69 or Churup are popular warm-ups before multi-day routes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TREKS -->
+  <section class="section treks" id="treks">
+    <div class="container">
+      <div class="treks__header">
+        <span class="section__tag">Routes</span>
+        <h2 class="section__title">Popular Backpacking Treks</h2>
+        <p class="treks__intro">
+          From classic 4-day circuits to remote 10-day epics, here are the most celebrated
+          backpacking routes in the Cordillera Blanca.
+        </p>
+        <div class="treks__filters" role="group" aria-label="Filter treks by difficulty">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="moderate">Moderate</button>
+          <button class="filter-btn" data-filter="challenging">Challenging</button>
+          <button class="filter-btn" data-filter="strenuous">Strenuous</button>
+        </div>
+      </div>
+
+      <div class="trek-grid" id="trekGrid">
+
+        <!-- Trek 1 -->
+        <article class="trek-card" data-difficulty="moderate">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1531065208531-4036c0dba3ca?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--moderate">Moderate</span>
+            <span class="trek-card__days">4 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Santa Cruz Trek</h3>
+            <p class="trek-card__tagline">The Classic Cordillera Blanca Circuit</p>
+            <p class="trek-card__desc">
+              The most-hiked route in the Cordillera Blanca, the Santa Cruz Trek is a 50 km loop
+              through the breathtaking Quebrada Santa Cruz and Quebrada Llaca valleys. The
+              highlight is the Punta Unión pass (4,750 m), framed by towering peaks including
+              Taulliraju and Artesonraju — the mountain that inspired the Paramount Pictures logo.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~50 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,750 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Llamac / Cashapampa</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Punta Unión Pass</span>
+              <span>Artesonraju views</span>
+              <span>Laguna Artesoncocha</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 2 -->
+        <article class="trek-card" data-difficulty="strenuous">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--strenuous">Strenuous</span>
+            <span class="trek-card__days">8–12 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Alpamayo Circuit</h3>
+            <p class="trek-card__tagline">The Most Beautiful Mountain on Earth</p>
+            <p class="trek-card__desc">
+              A remote, multi-day circuit that passes within striking distance of Alpamayo (5,947 m),
+              repeatedly voted the world's most beautiful mountain. The route traverses the wild
+              quebradas of Cedros and Alpamayo, crosses multiple high passes over 4,800 m, and
+              rewards truly adventurous trekkers with solitude and jaw-dropping mountain scenery.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~100 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,860 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Cashapampa</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Alpamayo Base Camp</span>
+              <span>Quebrada Cedros</span>
+              <span>Multiple high passes</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 3 -->
+        <article class="trek-card" data-difficulty="moderate">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--moderate">Moderate</span>
+            <span class="trek-card__days">3 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Olleros to Chavín</h3>
+            <p class="trek-card__tagline">An Ancient Route Over the Divide</p>
+            <p class="trek-card__desc">
+              One of the Andes' oldest trade routes, this 3-day trek follows pre-Inca footpaths
+              from the village of Olleros over the Yanashallash pass (4,700 m) to the UNESCO
+              World Heritage site of Chavín de Huantar, an extraordinary 3,000-year-old
+              ceremonial center. The trek blends mountain scenery with deep history.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~40 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,700 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Olleros / Chavín</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Pre-Inca trail</span>
+              <span>Chavín de Huantar</span>
+              <span>Yanashallash Pass</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 4 -->
+        <article class="trek-card" data-difficulty="moderate">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1551632811-561732d1e306?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--moderate">Moderate</span>
+            <span class="trek-card__days">2–3 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Ishinca Valley & Urus Lakes</h3>
+            <p class="trek-card__tagline">Perfect Acclimatization & Scenery</p>
+            <p class="trek-card__desc">
+              The Ishinca Valley is a favourite short trek for acclimatization and stunning alpine
+              scenery. The route climbs from Pashpa into a glaciated valley below Urus (5,495 m),
+              Ishinca (5,530 m), and Tocllaraju (6,034 m). The Urus Lakes at 4,450 m are a
+              serene overnight destination with sweeping views. Also popular as a warm-up for
+              climbers attempting nearby peaks.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~25 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,700 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Pashpa village</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Urus Lakes</span>
+              <span>Glacier views</span>
+              <span>Tocllaraju backdrop</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 5 -->
+        <article class="trek-card" data-difficulty="challenging">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--challenging">Challenging</span>
+            <span class="trek-card__days">5–6 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Quilcayhuanca–Cojup Traverse</h3>
+            <p class="trek-card__tagline">Twin Valleys, Hidden Lakes, Big Peaks</p>
+            <p class="trek-card__desc">
+              This traverse links two spectacular valleys immediately south of Huaraz. The route
+              ascends Quebrada Quilcayhuanca — a lush valley with llamas and vivid wildflowers —
+              crosses a challenging pass into Quebrada Cojup, and descends past the famed Laguna
+              Churup back toward Huaraz. Chinchey (6,222 m) and Chopicalqui (6,354 m) dominate
+              the skyline throughout.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~55 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,850 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Huaraz area</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Laguna Churup</span>
+              <span>Quebrada Quilcayhuanca</span>
+              <span>Chinchey views</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 6 -->
+        <article class="trek-card" data-difficulty="challenging">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--challenging">Challenging</span>
+            <span class="trek-card__days">4–5 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Llanganuco Valley Loop</h3>
+            <p class="trek-card__tagline">Huascarán at Every Turn</p>
+            <p class="trek-card__desc">
+              Starting at the emerald Llanganuco Lakes (3,850 m) beneath the flanks of Huascarán
+              (6,768 m), this loop pushes up into high quebradas rarely visited by crowds. The
+              route circles through the Portachuelo de Llanganuco pass (4,767 m) and links to
+              remote campsites where the reflections of Peru's highest peak fill every pool of water.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~60 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,767 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Llanganuco Lakes</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Llanganuco Lakes</span>
+              <span>Huascarán views</span>
+              <span>Portachuelo Pass</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 7 -->
+        <article class="trek-card" data-difficulty="strenuous">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1494500764479-0c8f2919a3d8?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--strenuous">Strenuous</span>
+            <span class="trek-card__days">10–12 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Contrahierbas – Northern Circuit</h3>
+            <p class="trek-card__tagline">Remote North, Glaciers & Solitude</p>
+            <p class="trek-card__desc">
+              The far northern Cordillera Blanca sees very few trekkers, making this extended
+              circuit a true wilderness experience. The route passes through Quebradas Rurec and
+              Ulta, crosses multiple 4,700–5,000 m passes, and circles the Contrahierbas massif
+              (6,036 m). Expect to see almost no other trekkers, abundant Andean wildlife, and
+              unfiltered solitude in the high Andes.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~110 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">~5,000 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Chacas / Carhuaz area</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>True wilderness</span>
+              <span>Quebrada Rurec</span>
+              <span>Contrahierbas massif</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 8 -->
+        <article class="trek-card" data-difficulty="moderate">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1579380993316-cd6ba26a2b72?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--moderate">Moderate</span>
+            <span class="trek-card__days">1–2 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Laguna 69 Overnight</h3>
+            <p class="trek-card__tagline">The Most Iconic Lake in the Andes</p>
+            <p class="trek-card__desc">
+              Laguna 69 is perhaps the most photographed spot in all the Andes — a turquoise
+              high-altitude lake backed by the sheer walls of Chacraraju (6,112 m). While most
+              visitors day-hike here from Llanganuco, overnighting at the lake's edge transforms
+              the experience entirely. Arrive after day-trippers depart and spend the night under
+              a carpet of stars above 4,600 m.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~14 km RT</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">4,604 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Llanganuco</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Turquoise Laguna 69</span>
+              <span>Chacraraju walls</span>
+              <span>Overnight camping</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Trek 9 -->
+        <article class="trek-card" data-difficulty="challenging">
+          <div class="trek-card__hero" style="background-image: url('https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=800&q=80')">
+            <span class="trek-card__badge trek-card__badge--challenging">Challenging</span>
+            <span class="trek-card__days">5–7 Days</span>
+          </div>
+          <div class="trek-card__body">
+            <h3 class="trek-card__title">Chopicalqui Base Camp Loop</h3>
+            <p class="trek-card__tagline">A Climbers' Route for Trekkers</p>
+            <p class="trek-card__desc">
+              Chopicalqui (6,354 m) is one of the most striking peaks in the Cordillera Blanca,
+              with a dramatic north face rising above the Llanganuco valley. This loop pushes into
+              the rarely-visited eastern flanks of the peak, visits the high base camp at ~5,000 m,
+              and returns via a sweeping ridge walk. Excellent navigation skills and experience at
+              altitude are essential.
+            </p>
+            <div class="trek-card__meta">
+              <div class="meta-item">
+                <span class="meta-label">Distance</span>
+                <span class="meta-val">~65 km</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Max Elevation</span>
+                <span class="meta-val">~5,000 m</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Start / End</span>
+                <span class="meta-val">Llanganuco area</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Permit</span>
+                <span class="meta-val">Park fee required</span>
+              </div>
+            </div>
+            <div class="trek-card__highlights">
+              <span>Chopicalqui BC</span>
+              <span>Remote terrain</span>
+              <span>Ridge walk views</span>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- PRACTICAL INFO -->
+  <section class="section practical" id="practical">
+    <div class="container">
+      <span class="section__tag">Plan Your Trip</span>
+      <h2 class="section__title">Essential Information</h2>
+      <div class="practical__grid">
+
+        <div class="practical__card">
+          <h3><span class="card-num">01</span> Acclimatization</h3>
+          <p>
+            Arrive in Huaraz (3,052 m) and rest for 2 full days before trekking. On day 3,
+            do a gentle day hike to 3,500–4,000 m. On day 4, push to 4,000–4,500 m. Begin
+            your multi-day trek no earlier than day 5. Altitude sickness (AMS) is serious —
+            never ascend with symptoms. Diamox (acetazolamide) is widely available in Huaraz
+            pharmacies and can help speed acclimatization.
+          </p>
+        </div>
+
+        <div class="practical__card">
+          <h3><span class="card-num">02</span> Gear Essentials</h3>
+          <ul>
+            <li>4-season sleeping bag (-10°C comfort rating minimum)</li>
+            <li>Layering system: base, insulation, waterproof shell</li>
+            <li>Trekking poles (strongly recommended on high passes)</li>
+            <li>Water filter or purification tablets</li>
+            <li>High-SPF sunscreen and UV-blocking sunglasses</li>
+            <li>Navigation: offline maps (Maps.me, Gaia GPS) and compass</li>
+            <li>Headlamp with spare batteries</li>
+          </ul>
+        </div>
+
+        <div class="practical__card">
+          <h3><span class="card-num">03</span> Water & Food</h3>
+          <p>
+            All high-altitude lakes and streams must be filtered or purified before drinking —
+            livestock grazing is prevalent. For food, carry enough for your route plus 1–2 days
+            emergency rations. Huaraz's Mercado Central is the best place to stock up on dried
+            goods, cheese, and bread. Arriero services are common on popular routes — hiring
+            a local muleteer adds safety and supports the local economy.
+          </p>
+        </div>
+
+        <div class="practical__card">
+          <h3><span class="card-num">04</span> Weather Windows</h3>
+          <p>
+            Dry season runs May–September. June and July are the driest months but also the
+            coldest at night (temperatures below -10°C at high camps). August brings slightly
+            warmer nights and stable skies. Afternoon thunderstorms can build quickly year-round —
+            aim to be over passes by midday. The wet season (Nov–April) makes high trails
+            dangerous and some passes impassable.
+          </p>
+        </div>
+
+        <div class="practical__card">
+          <h3><span class="card-num">05</span> Guides & Arrieros</h3>
+          <p>
+            Experienced trekkers can navigate most routes independently with a good map and GPS.
+            However, hiring a certified local guide from Casa de Guías in Huaraz is highly
+            recommended for navigation safety and to support local livelihoods. Arrieros
+            (mule drivers) charge by the day and can carry most of your heavy gear, significantly
+            reducing the physical demands of the trek.
+          </p>
+        </div>
+
+        <div class="practical__card">
+          <h3><span class="card-num">06</span> Leave No Trace</h3>
+          <p>
+            Huascarán National Park's ecosystems are fragile. Camp on bare rock or existing
+            campsites, pack out all waste, and never light campfires above the tree line.
+            Avoid disturbing the delicate puna grasslands and unique Puya raimondii plants —
+            the world's largest bromeliad, endemic to the Andes, which can live 100 years and
+            bloom only once. Stay on marked trails where they exist.
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- DIFFICULTY LEGEND BANNER -->
+  <section class="legend-banner">
+    <div class="container">
+      <h3>Difficulty Guide</h3>
+      <div class="legend__items">
+        <div class="legend__item">
+          <span class="dot dot--moderate"></span>
+          <div>
+            <strong>Moderate</strong>
+            <p>Good trail conditions, suitable for fit hikers with basic backpacking experience. Some elevation gain but manageable daily distances.</p>
+          </div>
+        </div>
+        <div class="legend__item">
+          <span class="dot dot--challenging"></span>
+          <div>
+            <strong>Challenging</strong>
+            <p>Sustained effort over multiple days at high altitude. Requires experience with off-trail navigation and high-elevation camping.</p>
+          </div>
+        </div>
+        <div class="legend__item">
+          <span class="dot dot--strenuous"></span>
+          <div>
+            <strong>Strenuous</strong>
+            <p>Demanding multi-day routes at very high altitude. Best suited for experienced trekkers comfortable above 4,800 m.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer" id="footer">
+    <div class="container footer__inner">
+      <div class="footer__brand">
+        <p class="footer__logo">Cordillera Blanca</p>
+        <p class="footer__tagline">Explore the White Range</p>
+        <p class="footer__disclaimer">
+          This site is a independent travel resource. Always check current trail conditions,
+          carry appropriate emergency equipment, and register your trek with Huascarán
+          National Park rangers before departing.
+        </p>
+      </div>
+      <div class="footer__links">
+        <h4>Resources</h4>
+        <ul>
+          <li>Casa de Guías de Huaraz</li>
+          <li>Huascarán National Park (SERNANP)</li>
+          <li>South American Explorers</li>
+          <li>Mountain Conditions: Local agencies in Huaraz</li>
+        </ul>
+      </div>
+      <div class="footer__links">
+        <h4>Treks</h4>
+        <ul>
+          <li><a href="#treks">Santa Cruz Trek</a></li>
+          <li><a href="#treks">Alpamayo Circuit</a></li>
+          <li><a href="#treks">Olleros to Chavín</a></li>
+          <li><a href="#treks">Llanganuco Loop</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer__bottom">
+      <p>&copy; 2026 Cordillera Blanca Trails &mdash; Independent Travel Resource</p>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
