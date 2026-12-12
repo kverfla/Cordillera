@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, and import dives from a CSV file. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -76,6 +76,8 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 #heard em{color:var(--mute)}
 .filled{outline:2px solid var(--teal);background:var(--soft)!important}
 .nmic{justify-self:start;min-height:36px;font-size:14px}
+.imt{width:100%;border-collapse:collapse;font-size:15px}.imt th,.imt td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.imt th{font-weight:500;color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}
 .tags .todo{background:#ffe3db;color:#a3301a}
 .stars,.tags .stars{color:var(--coral);letter-spacing:2px}
 .none{text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
@@ -157,6 +159,8 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
       <option value="new">Newest first</option><option value="old">Oldest first</option>
       <option value="deep">Deepest</option><option value="long">Longest bottom time</option><option value="rate">Best rated</option>
     </select>
+    <button id="impB">Import CSV</button>
+    <input type="file" id="impFile" accept=".csv,.txt,.tsv,text/csv" hidden>
     <button id="copy">Copy as CSV</button>
     <button id="dlcsv" hidden>Download CSV</button>
   </div>
@@ -178,6 +182,14 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
   <div class="foot"><button class="ghost" id="vDel">Delete</button><button id="vDup">Quick log next dive</button><button class="primary" id="vEdit">Edit</button></div>
 </dialog>
 
+<dialog id="imp">
+  <div class="dhead"><h2 id="impT">Import dives</h2><button type="button" id="impX" aria-label="Close">Close</button></div>
+  <div class="dbody">
+    <label style="max-width:320px;margin-bottom:14px">Units in the file (used where a column doesn't name its unit)<select id="impU"><option value="met">Metric: m, bar, °C, kg</option><option value="imp">Imperial: ft, psi, °F, lb</option></select></label>
+    <div id="impSum"></div>
+  </div>
+  <div class="foot"><button class="ghost" id="impC">Cancel</button><button class="primary" id="impGo">Import</button></div>
+</dialog>
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
 
 <script>
@@ -507,7 +519,7 @@ function render() {
   };
   const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
   if (mode === 'loading') $('#list').innerHTML = '';
-  else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="ex">Add 3 example dives</button></div></div>`;
+  else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="impE">Import from CSV</button><button id="ex">Add 3 example dives</button></div></div>`;
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
   else $('#list').innerHTML = list.map(d => `
     <article class="dive" tabindex="0" data-id="${esc(d.id)}" aria-label="Dive ${esc(d.no)} at ${esc(d.site)}">
@@ -701,6 +713,178 @@ if (!window.claude) {
   };
 }
 
+/* ---------- import from CSV (this app's export, Subsurface, DiverLog+, spreadsheets) ---------- */
+const ALIAS = {
+  no: ['dive number', 'dive no', 'dive #', 'dive', '#', 'number', 'no', 'divenumber', 'dive_number', 'dive num'],
+  date: ['date', 'dive date', 'start date'],
+  time: ['time', 'time in', 'start time', 'entry time', 'dive time of day'],
+  site: ['dive site', 'site', 'site name', 'divesite', 'dive_site'],
+  location: ['location', 'country', 'region', 'place', 'area', 'location / country'],
+  maxDepth: ['max depth', 'maxdepth', 'maximum depth', 'max. depth', 'depth', 'max_depth'],
+  avgDepth: ['avg depth', 'avgdepth', 'average depth', 'mean depth', 'avg_depth'],
+  bottomTime: ['bottom time', 'duration', 'dive time', 'divetime', 'dive duration', 'bottom_time', 'time underwater'],
+  totalTime: ['total time', 'total dive time', 'runtime', 'run time'],
+  surfInt: ['surface interval', 'surface time', 'si'],
+  waterTemp: ['water temp', 'watertemp', 'water temperature', 'temp', 'temperature', 'min temp', 'bottom temp', 'water_temp'],
+  airTemp: ['air temp', 'airtemp', 'air temperature', 'air_temp'],
+  vis: ['visibility', 'vis'],
+  pStart: ['start pressure', 'startpressure', 'pressure start', 'begin pressure', 'pressure in', 'start_pressure'],
+  pEnd: ['end pressure', 'endpressure', 'pressure end', 'pressure out', 'end_pressure'],
+  tank: ['cylinder size', 'tank size', 'tank', 'cylinder', 'cylinder_size'],
+  o2: ['o2', 'o2 %', 'oxygen', 'nitrox', 'fo2', 'o2%'],
+  gas: ['gas', 'gas mix', 'mix', 'gas type'],
+  buddy: ['buddy', 'buddies', 'dive buddy'],
+  center: ['dive center', 'dive centre', 'divemaster', 'operator', 'boat', 'dive shop', 'dive center / boat'],
+  suit: ['suit', 'exposure suit', 'exposure protection'],
+  weight: ['weight', 'weights', 'lead'],
+  notes: ['notes', 'note', 'comments', 'comment', 'description'],
+  life: ['marine life', 'marine life seen', 'wildlife', 'species', 'sightings'],
+  rating: ['rating', 'stars'],
+  entry: ['entry', 'entry type'],
+  kind: ['dive type', 'type'],
+  current: ['current'], surface: ['surface', 'surface conditions'], weather: ['weather'], water: ['water', 'water type'],
+  stop: ['safety stop'], pgStart: ['pressure group start'], pgEnd: ['pressure group end'],
+  computer: ['computer', 'dive computer', 'computer / gear notes', 'gear'],
+  verify: ['verified by', 'signature', 'instructor', 'verified by (instructor / buddy)']
+};
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const first = text.split(/\r?\n/, 1)[0], delim = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+// header -> {key, unit}
+function mapHeader(h) {
+  const raw = h.trim().toLowerCase(), um = raw.match(/[\(\[]\s*([^\)\]]+)[\)\]]/);
+  let name = raw.replace(/[\(\[][^\)\]]*[\)\]]/g, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // a unit written as a word, as in "Start PSI" or "Depth ft"
+  const tail = name.match(/^(.+?)\s+(psi|bar|ft|feet|meters|metres|m|°?c|°?f|kg|lbs?|min|minutes|cuft)$/);
+  let wu = '';
+  if (tail && !um) { name = tail[1]; wu = tail[2].replace('°', ''); }
+  name = ({'start': 'start pressure', 'end': 'end pressure', 'begin': 'start pressure'})[name] || name;
+  let key = null;
+  for (const f of FIELDS) if (f.l.toLowerCase() === name) key = f.k;
+  if (!key) for (const [k, list] of Object.entries(ALIAS)) if (list.includes(name)) { key = k; break; }
+  const u = (um ? um[1] : wu).replace(/[°\s.]/g, '');
+  return {key, unit: u};
+}
+const UNITS_IMP = {ft: 1, feet: 1, psi: 1, f: 1, lb: 1, lbs: 1, cuft: 1};
+const UNITS_MET = {m: 1, meters: 1, metres: 1, bar: 1, c: 1, kg: 1, l: 1};
+const num = v => { v = String(v).trim(); if (!v) return null; if (/^-?\d+,\d+$/.test(v)) v = v.replace(',', '.'); const m = v.match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
+function minutes(v, unit) {
+  v = String(v).trim(); if (!v) return null;
+  let m = v.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?/);
+  if (m) return m[3] != null ? Math.round(+m[1] * 60 + +m[2] + +m[3] / 60) : (/h/.test(unit) ? +m[1] * 60 + +m[2] : Math.round(+m[1] + +m[2] / 60));
+  m = v.match(/(\d+)\s*h\D*(\d+)?/i); if (m) return +m[1] * 60 + +(m[2] || 0);
+  const n = num(v); if (n == null) return null;
+  return /^s/.test(unit) ? Math.round(n / 60) : Math.round(n);
+}
+const pad = n => String(n).padStart(2, '0');
+function isoDate(v) {
+  v = String(v).trim(); let m;
+  if ((m = v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  if ((m = v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/))) {
+    let a = +m[1], b = +m[2], y = +m[3]; if (y < 100) y += 2000;
+    const [mo, d] = a > 12 ? [b, a] : [a, b]; // US month/day unless the first number can't be a month
+    return `${y}-${pad(mo)}-${pad(d)}`;
+  }
+  const t = new Date(v); return isNaN(t) ? null : `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+}
+function clock(v) {
+  const m = String(v).trim().match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?/i); if (!m) return '';
+  let h = +m[1]; const ap = (m[3] || '').toLowerCase();
+  if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+  return `${pad(h)}:${m[2]}`;
+}
+const snapTank = l => TANKS.slice(1).reduce((b, t) => Math.abs(t[0] - l) < Math.abs(b[0] - l) ? t : b)[0];
+let impRows = null, impCols = null, impName = '';
+function buildDives(fileImp) {
+  const out = [], bad = [];
+  impRows.forEach((r, ri) => {
+    const d = {};
+    impCols.forEach((c, i) => {
+      if (!c.key) return; const v = (r[i] ?? '').trim(); if (!v || d[c.key] != null && d[c.key] !== '') return;
+      const f = FIELDS.find(x => x.k === c.key), I = UNITS_IMP[c.unit] ? true : UNITS_MET[c.unit] ? false : fileImp;
+      switch (c.key) {
+        case 'date': { d.date = isoDate(v); const t = clock(v.slice(10)); if (t && !d.time) d.time = t; break; }
+        case 'time': d.time = clock(v); break;
+        case 'bottomTime': case 'totalTime': case 'surfInt': d[c.key] = minutes(v, c.unit); break;
+        case 'maxDepth': case 'avgDepth': case 'vis': { const n = num(v); if (n != null) d[c.key] = r1((I ? n / 3.28084 : n) * 100) / 100; break; }
+        case 'waterTemp': case 'airTemp': { const n = num(v); if (n != null) d[c.key] = r1(((c.unit === 'f' || (!c.unit && fileImp)) ? (n - 32) * 5 / 9 : n) * 10) / 10; break; }
+        case 'pStart': case 'pEnd': { const n = num(v); if (n != null) d[c.key] = Math.round(I || (!c.unit && n > 400) ? n / 14.5038 : n); break; }
+        case 'weight': { const n = num(v); if (n != null) d.weight = r1(I ? n / 2.20462 : n); break; }
+        case 'tank': { const n = num(v); if (n != null) d.tank = snapTank(c.unit === 'cuft' || n > 30 ? n * 28.3168 / 207 : n); break; }
+        case 'no': case 'o2': { const n = num(v); if (n != null) d[c.key] = n; break; }
+        case 'rating': { const n = num(v); if (n != null) d.rating = Math.max(1, Math.min(5, Math.round(n))) || null; break; }
+        default:
+          if (f?.t === 'sel') { const sq = x => x.toLowerCase().replace(/[\s-]/g, ''), nv = sq(v).slice(0, 4); const o = f.o.find(o => o && sq(o).startsWith(nv)); if (o) d[c.key] = o; }
+          else d[c.key] = v;
+      }
+    });
+    if (!d.site && d.location) { d.site = d.location; d.location = siteArea(d.site) || ''; }
+    if (d.site && !d.location) d.location = siteArea(d.site) || '';
+    if (d.gas == null) d.gas = d.o2 > 21 ? 'Nitrox' : 'Air';
+    if (!d.date || d.maxDepth == null) { bad.push(ri + 2); return; }
+    d.site = d.site || 'Unnamed site';
+    out.push(d);
+  });
+  const key = d => d.date + '|' + Math.round(d.maxDepth) + '|' + Math.round(d.bottomTime || 0);
+  const have = new Set(dives.map(key)), fresh = [], dup = [];
+  for (const d of out) { const k = key(d); if (have.has(k)) dup.push(d); else { have.add(k); fresh.push(d); } }
+  fresh.sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  let n = nextNo(); for (const d of fresh) if (d.no == null) d.no = n++;
+  return {fresh, dup, bad};
+}
+function impPreview() {
+  const fileImp = $('#impU').value === 'imp', {fresh, dup, bad} = buildDives(fileImp);
+  const noSite = !impCols.some(c => c.key === 'site'), used = impCols.filter(c => c.key).map(c => `${c.h} → ${c.key === 'location' && noSite ? 'Dive site' : LABEL_OF[c.key]}`), skip = impCols.filter(c => !c.key).map(c => c.h).filter(Boolean);
+  $('#impSum').innerHTML = `<div class="big"><div><b>${fresh.length}</b><span>new dives to import</span></div><div><b>${dup.length}</b><span>already in your log</span></div><div><b>${bad.length}</b><span>rows skipped</span></div></div>
+    ${bad.length ? `<p class="note">Skipped rows need a date and a max depth: row${bad.length > 1 ? 's' : ''} ${esc(bad.slice(0, 12).join(', '))}${bad.length > 12 ? '…' : ''}.</p>` : ''}
+    <h4>First dives</h4><div class="scroll"><table class="imt"><thead><tr><th>#</th><th>Date</th><th>Site</th><th>Max depth</th><th>Time</th></tr></thead><tbody>
+    ${fresh.slice(0, 6).map(d => `<tr><td>${esc(d.no)}</td><td>${esc(dstr(d.date))}</td><td>${esc(d.site)}</td><td>${esc(fmt('depth', d.maxDepth))}</td><td>${d.bottomTime != null ? esc(d.bottomTime) + ' min' : '—'}</td></tr>`).join('') || '<tr><td colspan="5">Nothing new to import.</td></tr>'}
+    </tbody></table></div>
+    <h4>Columns matched</h4><p class="txt">${esc(used.join(' · ') || 'None — check that the first row holds column names.')}</p>
+    ${skip.length ? `<h4>Columns not used</h4><p class="txt">${esc(skip.join(' · '))}</p>` : ''}`;
+  $('#impGo').disabled = !fresh.length;
+  $('#impGo').textContent = fresh.length ? `Import ${fresh.length} dive${fresh.length > 1 ? 's' : ''}` : 'Nothing to import';
+  return fresh;
+}
+$('#impFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  const rows = parseCSV(await file.text());
+  if (rows.length < 2) { toast('That file has no rows of dives'); return; }
+  impName = file.name;
+  impCols = rows[0].map(h => ({h: h.trim(), ...mapHeader(h)}));
+  impRows = rows.slice(1);
+  const hasU = impCols.some(c => UNITS_IMP[c.unit] || UNITS_MET[c.unit]);
+  $('#impU').value = hasU && impCols.some(c => UNITS_IMP[c.unit]) ? 'imp' : hasU ? 'met' : (imp ? 'imp' : 'met');
+  $('#impT').textContent = 'Import ' + impName;
+  impPreview();
+  $('#imp').showModal();
+});
+$('#impU').onchange = impPreview;
+$('#impX').onclick = $('#impC').onclick = () => $('#imp').close();
+$('#impGo').onclick = async () => {
+  const fresh = impPreview(), now = new Date().toISOString(), ids = [];
+  $('#imp').close();
+  for (const [i, d] of fresh.entries()) {
+    d.id = 'i' + Date.now().toString(36) + i.toString(36) + Math.random().toString(36).slice(2, 5);
+    d.created = d.updated = now; ids.push(d.id);
+    await put(d);
+  }
+  toast(`Imported ${fresh.length} dive${fresh.length > 1 ? 's' : ''}`, async () => { for (const id of ids) await del(id); });
+};
+const pickCSV = () => $('#impFile').click();
+
 /* ---------- examples (marked as such in their notes) ---------- */
 function examples() {
   const base = dives.length ? nextNo() : 1, t = new Date();
@@ -722,6 +906,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'add2') newDive();
   if (e.target.id === 'quick2') quickDive();
   if (e.target.id === 'ex') examples();
+  if (e.target.id === 'impB' || e.target.id === 'impE') pickCSV();
   const c = e.target.closest('.dive,.bar'); if (c) openView(c.dataset.id);
 });
 document.addEventListener('keydown', e => {
