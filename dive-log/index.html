@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, and import dives from a CSV file. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, import dives from a CSV file, and see every dive site on a drawn map of Florida. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -78,6 +78,35 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 .nmic{justify-self:start;min-height:36px;font-size:14px}
 .imt{width:100%;border-collapse:collapse;font-size:15px}.imt th,.imt td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.imt th{font-weight:500;color:var(--mute);font-size:13px}
 .scroll{overflow-x:auto}
+.tabs{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tabs button{border:0;border-radius:0}
+.tabs button[aria-pressed=true],#mapViews button[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
+#mapv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px}
+#mapv[hidden],.list[hidden]{display:none}
+@media(max-width:820px){#mapv{grid-template-columns:minmax(0,1fr)}}
+.mtools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#mapViews{display:flex;flex-wrap:wrap;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:44px;margin-left:auto}
+.chk input{width:20px;height:20px;min-height:0}
+#map{width:100%;height:min(68vh,620px);border-radius:18px;display:block;border:1px solid var(--line)}
+#map .sea{fill:light-dark(#bfe6f2,#06304f)}
+#map .land{fill:light-dark(#f3ead2,#1c3b52);stroke:light-dark(#c9b98e,#3d6683);stroke-width:1}
+#map .land2{fill:light-dark(#e6dcc0,#16324a)}
+#map .city{fill:light-dark(#5b5141,#a9c3d4)}
+#map .mc{fill:light-dark(#5b5141,#a9c3d4);font-family:Lexend,system-ui,sans-serif}
+#map .ml{fill:light-dark(#0a2238,#fff);font-weight:600;font-family:Lexend,system-ui,sans-serif;paint-order:stroke;stroke:light-dark(#f3ead2cc,#031526cc);stroke-width:3px}
+#map .kn{fill:#0b8fa3;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;opacity:.75;cursor:pointer}
+#map .kn.sel{opacity:1;fill:var(--sea)}
+#map .dot{cursor:pointer}
+#map .dot circle{fill:var(--coral);stroke:#fff}
+#map .dot.sel circle{fill:var(--sea)}
+#map .dot text{fill:#fff;font-weight:600;font-family:Lexend,system-ui,sans-serif;pointer-events:none}
+#map [data-site]:focus-visible{outline:none;stroke:var(--ink)}
+#mapInfo{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;align-self:start}
+#mapInfo h3{font-size:20px}
+.mlist{display:grid;gap:6px}
+.mrow{text-align:left;font-weight:400;padding:8px 12px;display:block;width:100%}
+#mapOff{grid-column:1/-1;margin:0}
 .tags .todo{background:#ffe3db;color:#a3301a}
 .stars,.tags .stars{color:var(--coral);letter-spacing:2px}
 .none{text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
@@ -159,12 +188,23 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
       <option value="new">Newest first</option><option value="old">Oldest first</option>
       <option value="deep">Deepest</option><option value="long">Longest bottom time</option><option value="rate">Best rated</option>
     </select>
+    <div class="tabs" role="group" aria-label="View"><button id="tList" aria-pressed="true">List</button><button id="tMap" aria-pressed="false">Map</button></div>
     <button id="impB">Import CSV</button>
     <input type="file" id="impFile" accept=".csv,.txt,.tsv,text/csv" hidden>
     <button id="copy">Copy as CSV</button>
     <button id="dlcsv" hidden>Download CSV</button>
   </div>
   <div class="list" id="list"></div>
+  <section id="mapv" hidden aria-label="Dive map">
+    <div class="mtools">
+      <div id="mapViews" role="group" aria-label="Map area"><button data-v="mine">My dives</button><button data-v="all">All Florida</button><button data-v="keys">Keys</button><button data-v="se">Southeast coast</button><button data-v="springs">Springs</button></div>
+      <label class="chk"><input type="checkbox" id="mapAll"> Show sites I haven't dived</label>
+    </div>
+    <svg id="map" role="img" aria-label="Map of Florida with your dive sites" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="mapInfo"></div>
+    <p class="note" id="mapOff"></p>
+    <p class="note" style="grid-column:1/-1;margin:0">Site positions are approximate, for finding your way around the map, not for navigation. Coastline: US Census Bureau via us-atlas.</p>
+  </section>
   <p class="note" id="where"></p>
 </main>
 
@@ -260,6 +300,38 @@ const SITES = Object.entries({
   WW: ["Eagle's Nest Sink"],
   PA: ['Vortex Spring', 'Morrison Springs', 'Jackson Blue Spring', "Merritt's Mill Pond", 'Cypress Spring']
 }).flatMap(([a, names]) => names.map(n => [n, AREAS[a]]));
+
+// approximate positions [lat, long] for the known sites, for the dive map
+const COORDS = {
+  'Molasses Reef': [25.010, -80.375], 'French Reef': [25.034, -80.349], 'Christmas Tree Cave (French Reef)': [25.036, -80.352], 'Elbow Reef': [25.144, -80.258],
+  'Carysfort Reef': [25.222, -80.211], 'Grecian Rocks': [25.108, -80.305], 'Key Largo Dry Rocks (Christ of the Abyss)': [25.124, -80.298], 'North Dry Rocks': [25.131, -80.293],
+  'White Bank Dry Rocks': [25.042, -80.363], 'Horseshoe Reef': [25.139, -80.293], 'Pickles Reef': [24.988, -80.415], 'Conch Reef': [24.955, -80.457], 'Conch Wall': [24.950, -80.462],
+  'Spiegel Grove wreck': [25.065, -80.310], 'USCGC Duane wreck': [24.988, -80.381], 'USCGC Bibb wreck': [24.995, -80.379], 'Benwood wreck': [25.052, -80.334], 'City of Washington wreck': [25.146, -80.256],
+  'Alligator Reef': [24.851, -80.619], 'Eagle wreck': [24.869, -80.571], 'Davis Reef': [24.925, -80.505], 'Crocker Reef': [24.910, -80.527], 'Hen and Chickens Reef': [24.932, -80.549], 'Cheeca Rocks': [24.904, -80.616],
+  'Sombrero Reef': [24.627, -81.110], 'Thunderbolt wreck': [24.661, -80.965], 'Coffins Patch': [24.678, -80.972], 'Delta Shoal': [24.633, -81.090],
+  'Looe Key Reef': [24.546, -81.406], 'Adolphus Busch wreck': [24.530, -81.460], 'American Shoal': [24.525, -81.519],
+  'USNS Vandenberg wreck': [24.459, -81.736], 'Western Sambo': [24.479, -81.716], 'Eastern Dry Rocks': [24.458, -81.844], 'Sand Key': [24.455, -81.877], 'Rock Key': [24.456, -81.861],
+  "Joe's Tug": [24.465, -81.800], 'Cayman Salvor wreck': [24.520, -81.812], 'Ten Fathom Ledge': [24.430, -81.870],
+  'Windjammer wreck (Avanti)': [24.633, -82.919], 'Fort Jefferson moat wall': [24.628, -82.873],
+  'Fowey Rocks': [25.590, -80.097], 'Mandalay wreck': [25.435, -80.125], 'Erl King wreck': [25.395, -80.140], 'Long Reef': [25.445, -80.118], 'Triumph Reef': [25.480, -80.110],
+  'Neptune Memorial Reef': [25.700, -80.088], 'Orion wreck': [25.708, -80.094], 'Doc DeMilly wreck': [25.716, -80.091], 'Ultra Freeze wreck': [25.724, -80.089], 'Blue Fire wreck': [25.750, -80.090], 'Biscayne wreck': [25.690, -80.100], 'Emerald Reef': [25.670, -80.104],
+  'Mercedes I wreck': [26.152, -80.087], 'Rodeo 25 wreck': [26.087, -80.085], 'Jim Atria wreck': [26.170, -80.072], 'Tenneco Towers': [26.030, -80.100], 'Datura Avenue shore dive (Lauderdale-by-the-Sea)': [26.192, -80.093], 'Qualifier 105 wreck': [26.180, -80.070],
+  'SS Copenhagen wreck': [26.205, -80.083], 'Lady Luck wreck': [26.230, -80.072], 'Caicos Express wreck': [26.240, -80.070], 'Ancient Mariner wreck': [26.310, -80.070], 'Hillsboro Ledge': [26.260, -80.070],
+  'Hydro Atlantic wreck': [26.300, -80.060], 'Sea Emperor wreck': [26.330, -80.060],
+  'Delray wreck (Inchulva)': [26.441, -80.064], 'Lofthus wreck': [26.570, -80.032], 'Ana Cecilia wreck': [26.545, -80.035], 'Castor wreck': [26.520, -80.040],
+  'Breakers Reef': [26.720, -80.020], "Paul's Reef": [26.680, -80.020], 'Shark Canyon': [26.700, -80.018],
+  'Blue Heron Bridge (Phil Foster Park)': [26.785, -80.043], 'Amaryllis wreck': [26.800, -80.020], 'Mispah wreck': [26.790, -80.018],
+  'Juno Ledge': [26.880, -80.030], 'Captain Kidd wreck': [26.950, -80.040], 'Zion Train wreck': [26.960, -80.040],
+  "Ginnie Springs – Devil's Eye / Devil's Ear": [29.835, -82.697], 'Ginnie Springs – Ballroom': [29.836, -82.700], 'Ginnie Springs – Little Devil': [29.834, -82.696],
+  'Poe Springs': [29.826, -82.648], 'Gilchrist Blue Springs': [29.830, -82.683], 'Hornsby Spring': [29.850, -82.594], 'Rum Island Spring': [29.836, -82.676], 'Ichetucknee – Blue Hole (Jug Spring)': [29.980, -82.758],
+  'Blue Grotto': [29.360, -82.487], "Devil's Den": [29.408, -82.476],
+  'Peacock Springs – Peacock I': [30.123, -83.133], 'Orange Grove Sink': [30.125, -83.130], 'Olsen Sink': [30.120, -83.135], 'Little River Spring': [29.997, -82.966], 'Royal Spring': [30.084, -83.075],
+  'Troy Spring': [30.006, -82.997], 'Telford Spring': [30.107, -83.165], 'Branford Spring': [29.955, -82.928], 'Madison Blue Spring': [30.480, -83.244],
+  'Manatee Springs – Catfish Hotel': [29.489, -82.977], 'Manatee Springs': [29.489, -82.977], 'Fanning Springs': [29.587, -82.935], 'Hart Springs': [29.675, -82.951], 'Otter Springs': [29.645, -82.943],
+  'Rainbow River drift dive': [29.080, -82.430], 'Paradise Springs': [29.110, -82.090], 'Alexander Springs': [29.081, -81.576], 'Kings Spring (Kings Bay)': [28.890, -82.590],
+  'Blue Spring State Park': [28.947, -81.340], "Eagle's Nest Sink": [28.560, -82.470],
+  'Vortex Spring': [30.770, -85.948], 'Morrison Springs': [30.658, -85.904], 'Jackson Blue Spring': [30.790, -85.140], "Merritt's Mill Pond": [30.780, -85.170], 'Cypress Spring': [30.658, -85.684]
+};
 const siteArea = name => (SITES.find(x => x[0].toLowerCase() === String(name || '').trim().toLowerCase()) || [])[1];
 document.body.insertAdjacentHTML('beforeend', `<datalist id="sites">${SITES.map(([n, a]) => `<option value="${esc(n)}">${esc(a)}</option>`).join('')}</datalist>`);
 
@@ -273,6 +345,7 @@ const GROUPS = [
     {k:'time', l:'Time in', t:'time'},
     {k:'site', l:'Dive site', t:'text', req:1, wide:1},
     {k:'location', l:'Location / country', t:'text', wide:1},
+    {k:'gps', l:'GPS (latitude, longitude)', t:'text', wide:1},
     {k:'entry', l:'Entry', t:'sel', o:['', 'Boat', 'Shore', 'Liveaboard', 'Pier']},
     {k:'kind', l:'Dive type', t:'sel', o:['', 'Reef', 'Wreck', 'Wall', 'Drift', 'Night', 'Cave / cavern', 'Training', 'Deep', 'Muck', 'Ice']}
   ]],
@@ -531,6 +604,7 @@ function render() {
       </div>
       <div class="tags">${[d.kind, d.entry, d.gas === 'Air' ? '' : d.gas + (d.o2 ? ' ' + d.o2 + '%' : ''), d.vis ? 'vis ' + fmt('dist', d.vis) : '', d.buddy ? 'with ' + d.buddy : ''].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}${d.quick ? '<span class="todo">Quick log · tap to add details</span>' : ''}${d.rating ? `<span class="stars" aria-label="${d.rating} of 5">${'★'.repeat(d.rating)}</span>` : ''}</div>
     </article>`).join('');
+  drawMap();
   $('#where').textContent = mode === 'db' ? 'Saved to your logbook in your Claude account. Only you can see your dives.' : mode === 'local' ? 'Saved in this browser on this device. Use Copy as CSV to keep a backup.' : '';
 }
 
@@ -745,6 +819,7 @@ const ALIAS = {
   current: ['current'], surface: ['surface', 'surface conditions'], weather: ['weather'], water: ['water', 'water type'],
   stop: ['safety stop'], pgStart: ['pressure group start'], pgEnd: ['pressure group end'],
   computer: ['computer', 'dive computer', 'computer / gear notes', 'gear'],
+  gps: ['gps', 'coordinates', 'lat/long', 'lat long', 'position', 'gps (latitude, longitude)'],
   verify: ['verified by', 'signature', 'instructor', 'verified by (instructor / buddy)']
 };
 function parseCSV(text) {
@@ -900,6 +975,104 @@ function examples() {
 /* ---------- events ---------- */
 $('#add').onclick = newDive;
 $('#quick').onclick = quickDive;
+
+/* ---------- dive map: hand-drawn Florida (US Census outline via us-atlas), approximate site positions ---------- */
+const LAND = {"Alabama": "M-51.5 91.5L-33.7 88.8L-33.4 86.7L-28.9 90.1L-31.8 92.5L-35.0 91.1L-40.7 91.3L-47.1 92.7L-51.5 91.5ZM-40.1 -384.5L-40.1 -385.8L7.7 -385.3L27.7 -385.3L78.7 -384.2L108.3 -384.0L120.1 -384.2L170.7 -383.9L190.1 -383.4L194.9 -355.9L202.2 -317.8L207.9 -285.2L212.1 -260.0L216.9 -233.3L227.4 -172.0L230.2 -169.3L229.0 -166.2L233.1 -162.3L234.7 -149.5L237.9 -143.3L243.3 -137.4L244.2 -130.3L247.1 -127.3L243.9 -117.2L249.6 -114.8L253.5 -111.4L250.3 -106.9L246.8 -106.9L247.4 -104.8L243.0 -103.0L238.8 -98.6L239.8 -93.8L239.1 -86.4L236.9 -79.0L232.5 -72.8L231.5 -68.9L233.4 -58.3L232.8 -54.5L238.8 -47.0L239.8 -36.7L237.5 -31.8L238.2 -28.1L235.6 -21.2L236.0 -14.5L233.7 -12.7L235.3 -8.3L234.4 -3.6L240.7 4.2L243.0 9.7L243.6 14.9L222.3 14.9L199.7 15.3L164.6 15.7L109.2 15.7L66.3 15.1L13.4 15.3L14.4 18.5L10.2 28.4L10.9 30.4L18.2 37.2L19.1 40.7L30.6 47.6L31.6 53.5L26.8 62.3L27.7 67.0L34.1 71.4L28.4 74.4L25.8 81.4L23.0 82.7L25.2 84.8L20.4 87.0L8.3 90.0L-4.4 92.1L-22.2 92.4L-16.5 88.9L-12.7 91.1L-1.6 88.8L-0.6 85.9L-5.4 81.8L-7.6 78.1L-14.0 74.0L-16.2 66.3L-13.3 59.9L-14.3 53.4L-16.5 49.3L-22.9 46.5L-27.7 50.5L-27.0 53.7L-29.9 58.6L-29.6 62.2L-31.5 64.9L-31.8 77.3L-34.3 83.0L-39.1 83.3L-38.8 80.2L-45.2 76.8L-49.9 78.1L-51.5 76.2L-57.3 78.1L-58.2 59.0L-59.2 28.3L-61.1 -8.0L-64.3 -74.4L-61.4 -98.7L-54.7 -159.7L-53.1 -177.9L-42.6 -274.2L-40.7 -287.9L-34.7 -343.1L-30.8 -374.2L-35.9 -377.2L-40.1 -384.5Z", "Florida": "M620.9 629.2L625.3 624.1L626.9 626.9L622.5 630.7L620.9 629.2ZM612.0 634.6L614.8 631.3L618.3 631.0L616.7 633.8L612.0 634.6ZM587.8 644.3L604.3 636.5L606.2 639.1L591.9 646.0L587.8 644.3ZM526.6 658.1L532.7 649.0L539.0 645.0L547.0 641.3L548.0 639.4L559.4 633.7L571.5 639.5L572.8 643.9L577.3 647.6L576.0 648.6L563.2 652.7L562.3 650.4L553.7 650.8L552.7 652.9L538.1 659.1L526.6 660.4L526.6 658.1ZM508.8 660.7L521.2 658.6L518.0 662.3L512.6 663.5L508.5 662.8L508.8 660.7ZM495.4 658.7L497.3 655.7L501.2 656.6L499.6 660.1L495.4 658.7ZM486.5 445.1L488.1 446.7L494.2 464.8L496.7 467.2L502.1 469.4L504.3 468.0L508.8 469.8L504.3 472.5L501.5 472.5L494.8 468.2L492.6 465.8L488.4 456.0L486.5 449.4L486.5 445.1ZM427.3 651.7L432.1 650.6L433.3 652.6L427.0 653.5L427.3 651.7ZM273.2 135.5L282.4 131.5L282.4 134.0L277.3 137.2L273.8 137.7L273.2 135.5ZM243.6 14.9L245.5 21.7L249.0 26.2L249.6 33.3L251.6 39.7L256.0 43.9L299.3 46.0L382.4 50.8L448.0 55.2L491.0 58.1L489.4 59.3L490.0 64.2L492.2 66.5L491.3 72.6L494.8 79.1L506.6 78.0L506.6 71.5L508.5 67.5L509.4 57.3L505.6 49.5L506.9 44.3L506.6 40.1L509.1 38.7L507.8 36.7L511.7 37.3L514.5 32.3L519.3 32.9L521.5 35.7L526.9 36.0L532.7 38.4L534.9 40.5L545.4 42.2L550.8 43.7L555.3 42.4L559.4 44.0L560.7 45.2L559.4 54.9L560.4 62.8L559.1 64.7L562.3 66.8L563.6 75.0L563.9 84.7L571.2 118.1L575.3 129.2L575.3 133.6L584.3 159.5L594.4 184.2L603.7 203.9L624.4 239.3L636.5 256.5L637.7 261.9L640.9 269.0L635.2 273.9L633.9 278.6L633.6 286.0L635.2 297.2L637.1 305.5L642.2 317.9L653.3 341.0L658.1 355.3L659.7 362.5L661.3 365.0L664.8 377.0L670.2 390.1L673.1 395.7L675.0 403.8L679.1 413.2L684.5 435.3L684.2 455.5L682.0 470.6L680.4 488.6L679.4 491.8L676.9 516.4L676.9 530.9L675.9 537.7L673.7 544.7L673.7 548.5L671.8 546.5L672.8 542.1L671.2 540.4L666.1 542.6L662.9 551.3L661.0 552.8L660.7 558.3L658.1 561.7L657.5 568.4L659.1 571.2L658.4 575.2L660.3 576.6L657.8 581.1L655.3 582.2L654.9 586.5L661.6 583.1L669.6 566.4L671.8 562.9L671.8 566.4L669.3 573.6L658.4 592.6L655.6 599.7L647.6 607.7L636.8 619.6L629.1 625.3L628.2 624.3L639.0 613.8L643.5 610.3L645.7 605.8L646.7 598.8L648.2 596.1L646.3 594.1L643.5 595.0L641.2 592.8L639.3 594.4L628.5 596.2L624.1 599.8L621.2 600.3L615.5 596.4L609.7 597.5L607.5 601.1L598.9 602.6L591.6 603.1L586.2 598.7L583.6 592.8L584.3 586.0L586.2 580.9L588.1 581.1L587.4 576.9L583.6 568.6L580.1 564.5L580.8 561.6L578.2 556.3L574.7 553.5L573.1 546.2L571.2 544.7L567.7 546.0L564.8 537.3L557.2 534.7L556.9 533.3L550.2 530.0L543.5 525.3L540.0 526.4L537.5 529.8L532.4 518.9L527.6 506.2L526.0 491.4L523.8 482.0L521.5 477.1L512.6 467.4L509.1 466.6L508.8 462.1L505.0 460.2L505.0 465.7L500.5 466.6L500.2 460.9L497.7 451.2L493.8 446.9L494.8 444.8L498.9 445.1L501.8 448.4L505.3 434.7L504.7 427.4L502.1 426.2L502.1 422.7L504.7 421.9L503.4 419.2L499.6 419.5L498.0 422.4L494.5 423.3L497.0 436.0L494.2 437.7L487.8 438.7L486.2 443.0L486.2 436.5L484.3 432.3L478.9 424.2L470.6 409.0L467.7 400.9L461.7 388.9L453.1 376.1L448.6 371.3L447.4 366.3L444.2 361.0L447.4 362.7L447.7 365.2L452.4 362.7L455.6 356.5L459.5 354.1L463.6 345.7L467.7 342.7L467.1 340.8L471.6 338.5L475.1 331.3L473.5 324.9L466.5 323.1L468.0 332.8L461.0 330.2L463.0 327.3L462.6 321.7L461.0 318.3L448.9 312.2L449.3 317.8L445.8 320.2L449.3 323.4L454.4 323.9L457.9 333.4L454.7 337.0L454.7 342.3L453.4 344.6L446.7 345.1L445.8 347.9L448.0 351.2L445.1 353.7L443.9 350.3L444.5 343.2L440.0 335.9L437.2 333.6L434.6 328.6L436.5 313.0L434.9 307.3L433.7 293.3L436.5 293.2L436.5 301.2L437.8 308.8L440.7 309.4L439.4 296.3L442.3 293.1L442.6 289.6L445.1 285.8L445.1 282.5L447.4 278.2L447.4 274.9L450.2 270.8L450.5 263.0L452.1 255.9L450.2 250.2L450.9 245.4L446.7 242.9L448.0 239.3L445.1 229.9L448.9 224.4L442.3 215.0L443.2 212.3L440.7 207.6L437.5 207.3L439.1 204.5L438.8 200.3L436.5 199.2L421.6 197.2L418.7 201.6L416.5 201.9L413.6 193.3L414.6 189.5L410.1 186.7L406.3 186.0L405.6 180.5L403.4 175.6L399.9 171.7L395.1 171.2L393.5 167.4L385.9 163.3L385.9 153.7L384.6 148.0L380.8 147.4L377.6 144.1L373.5 142.7L369.4 137.4L369.4 133.8L366.5 130.8L364.9 126.4L360.4 122.6L351.5 117.3L338.8 111.1L330.5 104.7L327.0 104.9L318.7 107.7L308.9 105.2L308.5 108.2L300.3 114.1L303.1 122.6L302.2 125.1L299.0 125.7L294.2 124.4L292.6 122.1L285.0 124.0L275.1 130.3L254.4 141.6L252.5 141.5L254.7 137.7L251.6 136.6L249.3 140.0L244.6 143.5L233.1 143.4L237.2 147.6L237.9 150.9L243.0 152.8L252.5 148.2L261.7 144.8L270.3 137.6L271.3 138.7L263.7 145.8L254.7 149.4L243.6 155.1L239.8 156.3L236.6 153.5L231.5 151.6L224.2 147.2L218.1 146.6L212.7 149.0L208.6 140.9L207.0 130.7L209.5 127.1L209.5 136.1L211.4 143.9L213.7 145.8L216.9 142.5L217.2 134.2L211.8 125.1L206.0 120.0L200.6 118.9L195.8 115.4L190.7 109.3L182.1 105.3L175.1 99.4L162.1 91.2L147.1 84.7L128.7 78.7L118.8 76.9L99.1 75.4L88.5 75.8L73.6 78.0L52.9 82.2L42.7 83.5L40.5 82.6L20.4 87.0L25.2 84.8L23.0 82.7L25.8 81.4L28.4 74.4L34.1 71.4L27.7 67.0L26.8 62.3L31.6 53.5L30.6 47.6L19.1 40.7L18.2 37.2L10.9 30.4L10.2 28.4L14.4 18.5L13.4 15.3L66.3 15.1L109.2 15.7L164.6 15.7L199.7 15.3L222.3 14.9L243.6 14.9Z", "Georgia": "M190.1 -383.4L202.5 -383.3L245.8 -383.8L304.1 -383.9L366.5 -383.7L411.7 -385.1L410.7 -378.9L400.9 -373.0L392.6 -364.0L392.9 -360.9L390.4 -358.7L391.3 -353.2L400.9 -346.1L406.3 -345.5L413.6 -336.6L420.9 -332.2L429.8 -333.6L432.4 -332.6L434.9 -327.1L435.9 -321.6L439.7 -319.0L440.7 -314.7L444.2 -310.2L444.2 -305.9L446.4 -300.0L450.2 -298.0L452.8 -292.2L457.2 -288.1L460.7 -279.4L463.6 -279.3L469.6 -273.1L478.9 -268.7L488.1 -260.2L489.4 -255.0L492.2 -251.5L492.6 -248.0L496.7 -244.8L500.5 -244.6L505.9 -241.4L511.7 -233.4L516.4 -231.2L517.7 -229.1L515.5 -225.4L516.8 -222.1L515.5 -219.3L524.4 -212.3L523.1 -209.7L527.3 -206.1L530.8 -206.5L530.1 -203.0L532.7 -199.2L541.3 -194.4L544.1 -194.5L549.2 -189.5L555.3 -185.8L553.7 -180.1L557.5 -174.6L558.1 -170.4L561.0 -169.1L561.0 -161.8L562.3 -159.0L560.7 -155.2L562.6 -154.5L563.9 -150.4L562.3 -146.8L566.1 -142.7L574.1 -140.5L574.1 -138.5L581.4 -131.6L580.1 -128.6L584.9 -119.6L586.2 -120.0L588.1 -113.4L584.9 -109.6L588.4 -103.9L587.1 -101.7L588.7 -96.3L595.4 -93.4L598.9 -94.9L605.9 -88.8L608.8 -88.4L612.6 -87.4L611.0 -81.9L606.5 -79.4L603.4 -80.7L601.4 -76.6L604.6 -75.9L599.5 -70.7L592.9 -72.7L591.9 -67.9L595.4 -66.9L592.5 -61.9L587.1 -57.2L581.7 -58.4L580.8 -57.0L584.6 -54.1L587.1 -54.6L586.8 -47.4L584.6 -42.0L575.7 -39.8L575.7 -37.9L581.1 -38.8L583.0 -36.7L575.7 -25.5L573.7 -17.6L576.0 -16.5L574.4 -13.9L572.8 -5.6L568.7 -3.7L566.1 1.3L563.2 1.6L563.2 7.7L561.0 13.6L558.8 13.5L555.0 17.2L559.1 19.3L562.6 17.2L562.9 24.2L557.8 38.0L559.4 44.0L555.3 42.4L550.8 43.7L545.4 42.2L534.9 40.5L532.7 38.4L526.9 36.0L521.5 35.7L519.3 32.9L514.5 32.3L511.7 37.3L507.8 36.7L509.1 38.7L506.6 40.1L506.9 44.3L505.6 49.5L509.4 57.3L508.5 67.5L506.6 71.5L506.6 78.0L494.8 79.1L491.3 72.6L492.2 66.5L490.0 64.2L489.4 59.3L491.0 58.1L448.0 55.2L382.4 50.8L299.3 46.0L256.0 43.9L251.6 39.7L249.6 33.3L249.0 26.2L245.5 21.7L243.6 14.9L243.0 9.7L240.7 4.2L234.4 -3.6L235.3 -8.3L233.7 -12.7L236.0 -14.5L235.6 -21.2L238.2 -28.1L237.5 -31.8L239.8 -36.7L238.8 -47.0L232.8 -54.5L233.4 -58.3L231.5 -68.9L232.5 -72.8L236.9 -79.0L239.1 -86.4L239.8 -93.8L238.8 -98.6L243.0 -103.0L247.4 -104.8L246.8 -106.9L250.3 -106.9L253.5 -111.4L249.6 -114.8L243.9 -117.2L247.1 -127.3L244.2 -130.3L243.3 -137.4L237.9 -143.3L234.7 -149.5L233.1 -162.3L229.0 -166.2L230.2 -169.3L227.4 -172.0L216.9 -233.3L212.1 -260.0L207.9 -285.2L202.2 -317.8L194.9 -355.9L190.1 -383.4Z"};
+const MK = 100, MC = Math.cos(27.5 * Math.PI / 180), LON0 = -87.75, LAT1 = 31.15;
+const px = (lat, lon) => [(lon - LON0) * MC * MK, (LAT1 - lat) * MK];
+const box = (la0, la1, lo0, lo1) => { const [x0, y0] = px(la1, lo0), [x1, y1] = px(la0, lo1); return {x: x0, y: y0, w: x1 - x0, h: y1 - y0}; };
+const VIEWS = {
+  mine: null,
+  all: box(24.35, 31.15, -87.75, -79.7),
+  keys: box(24.3, 25.65, -83.0, -79.9),
+  se: box(25.3, 27.1, -80.75, -79.85),
+  springs: box(28.4, 30.95, -86.2, -81.1)
+};
+const CITIES = [['Miami', 25.77, -80.19], ['Key West', 24.555, -81.78], ['Key Largo', 25.09, -80.44], ['Marathon', 24.71, -81.09], ['Fort Lauderdale', 26.12, -80.14], ['West Palm Beach', 26.71, -80.05],
+  ['Gainesville', 29.65, -82.32], ['Ocala', 29.19, -82.14], ['Orlando', 28.54, -81.38], ['Tampa', 27.95, -82.46], ['Tallahassee', 30.44, -84.28], ['Jacksonville', 30.33, -81.66], ['Panama City', 30.16, -85.66]];
+let mapView = 'mine', showAll = true, picked = null;
+try { showAll = localStorage.getItem('divelog.mapall') !== '0'; } catch (e) {}
+function gps(v) { const m = String(v || '').match(/(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i); if (!m) return null; let a = +m[1], b = +m[3]; if (/s/i.test(m[2] || '')) a = -Math.abs(a); if (/w/i.test(m[4] || '')) b = -Math.abs(b); return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null; }
+function places() {
+  const P = new Map(), off = [];
+  for (const d of dives) {
+    const known = Object.keys(COORDS).find(k => k.toLowerCase() === String(d.site).trim().toLowerCase());
+    const c = gps(d.gps) || (known && COORDS[known]);
+    if (!c) { off.push(d); continue; }
+    const k = (known || d.site).toLowerCase() + '|' + c.map(v => v.toFixed(2)).join(',');
+    if (!P.has(k)) P.set(k, {name: known || d.site, area: siteArea(d.site) || d.location || '', c, dives: []});
+    P.get(k).dives.push(d);
+  }
+  return {logged: [...P.values()], off};
+}
+function fitMine(logged) {
+  if (!logged.length) return VIEWS.all;
+  const xs = logged.map(p => px(...p.c));
+  let x0 = Math.min(...xs.map(p => p[0])), x1 = Math.max(...xs.map(p => p[0])), y0 = Math.min(...xs.map(p => p[1])), y1 = Math.max(...xs.map(p => p[1]));
+  const minW = 40, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(minW, (x1 - x0) * 1.35), h = Math.max(minW, (y1 - y0) * 1.35);
+  return {x: cx - w / 2, y: cy - h / 2, w, h};
+}
+function drawMap() {
+  const svg = $('#map'); if (!svg || $('#mapv').hidden) return;
+  const {logged, off} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
+  const cw = svg.clientWidth || 600, ch = svg.clientHeight || 500, sc = Math.max(vb.w / cw, vb.h / ch);
+  svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  const inView = ([x, y]) => x > vb.x - vb.w * .5 && x < vb.x + vb.w * 1.5 && y > vb.y - vb.h * .5 && y < vb.y + vb.h * 1.5;
+  const fs = 13 * sc, taken = [];
+  const free = (x, y, w) => { const r = {x, y: y - fs, w, h: fs * 1.3}; if (taken.some(t => r.x < t.x + t.w && r.x + r.w > t.x && r.y < t.y + t.h && r.y + r.h > t.y)) return false; taken.push(r); return true; };
+  const loggedNames = new Set(logged.map(p => p.name));
+  const cities = CITIES.map(([n, la, lo]) => { const [x, y] = px(la, lo); return {n, x, y}; }).filter(c => inView([c.x, c.y]));
+  const known = showAll ? SITES.filter(([n]) => COORDS[n] && !loggedNames.has(n)).map(([n, a]) => { const [x, y] = px(...COORDS[n]); return {n, a, x, y}; }) : [];
+  const dots = logged.map(p => { const [x, y] = px(...p.c); return {...p, x, y, r: (7 + Math.min(8, Math.sqrt(p.dives.length) * 3)) * sc}; }).sort((a, b) => b.r - a.r);
+  // labels for my sites first, then cities, each only where there's room
+  const labels = [];
+  for (const d of [...dots].sort((a, b) => b.dives.length - a.dives.length)) {
+    const w = d.name.length * fs * .56; let x = d.x + d.r + 4 * sc;
+    if (x + w > vb.x + vb.w) x = d.x - d.r - 4 * sc - w; // flip to the left near the right edge
+    if (free(x, d.y + fs * .35, w)) labels.push(`<text class="ml" x="${x}" y="${d.y + fs * .35}" font-size="${fs}">${esc(d.name)}</text>`);
+  }
+  const clabels = cities.map(c => { const w = c.n.length * fs * .5; let x = c.x + 5 * sc; if (x + w > vb.x + vb.w) x = c.x - 5 * sc - w; return free(x, c.y + fs * .35, w) ? `<text class="mc" x="${x}" y="${c.y + fs * .35}" font-size="${fs * .9}">${esc(c.n)}</text>` : ''; }).join('');
+  svg.innerHTML = `
+    <rect class="sea" x="-500" y="-500" width="1800" height="1800"/>
+    ${['Georgia', 'Alabama'].map(n => `<path class="land2" d="${LAND[n]}"/>`).join('')}
+    <path class="land" d="${LAND.Florida}" vector-effect="non-scaling-stroke"/>
+    ${cities.map(c => `<circle class="city" cx="${c.x}" cy="${c.y}" r="${2.5 * sc}"/>`).join('')}${clabels}
+    ${known.map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
+    ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
+    ${labels.join('')}`;
+  // side panel
+  const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), dives: []}));
+  $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}</p>
+      ${p.dives.length ? `<div class="mlist">${[...p.dives].sort((a, b) => b.date.localeCompare(a.date)).map(d => `<button class="dive mrow" data-id="${esc(d.id)}"><b>#${esc(d.no)}</b> ${esc(dstr(d.date))} · ${esc(fmt('depth', d.maxDepth))} · ${esc(d.bottomTime ?? '—')} min</button>`).join('')}</div>` : '<p>Not dived yet.</p>'}
+      <button class="primary" id="mQuick" data-site="${esc(p.name)}" style="margin-top:10px">+ Quick log a dive here</button>`
+    : `<h3>${logged.length ? `${logged.length} site${logged.length > 1 ? 's' : ''} dived` : 'No dives on the map yet'}</h3>
+      <p class="note" style="margin:4px 0 0">${logged.length ? 'Tap a coral dot to see your dives there.' : 'Dives at the Florida sites in the list show up here.'} Teal dots are known sites you haven't logged.</p>
+      ${logged.length ? `<div class="mlist" style="margin-top:10px">${[...logged].sort((a, b) => b.dives.length - a.dives.length).slice(0, 8).map(x => `<button class="mrow" data-pick="${esc(x.name)}"><b>${esc(x.name)}</b> · ${x.dives.length} dive${x.dives.length > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}`;
+  const offSites = [...new Set(off.map(d => d.site))];
+  $('#mapOff').textContent = offSites.length ? `Not on the map: ${offSites.slice(0, 8).join(', ')}${offSites.length > 8 ? ` and ${offSites.length - 8} more` : ''}. Add GPS coordinates to those dives (full log, Dive basics) to place them.` : '';
+  document.querySelectorAll('#mapViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mapView));
+}
+const mapRO = new ResizeObserver(() => drawMap());
+mapRO.observe($('#map'));
+function setTab(t) {
+  $('#mapv').hidden = t !== 'map'; $('#list').hidden = t === 'map';
+  $('#tList').setAttribute('aria-pressed', t !== 'map'); $('#tMap').setAttribute('aria-pressed', t === 'map');
+  try { localStorage.setItem('divelog.tab', t); } catch (e) {}
+  drawMap();
+}
+$('#tList').onclick = () => setTab('list');
+$('#tMap').onclick = () => setTab('map');
+$('#mapViews').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mapView = b.dataset.v; drawMap(); } });
+$('#mapAll').checked = showAll;
+$('#mapAll').onchange = e => { showAll = e.target.checked; try { localStorage.setItem('divelog.mapall', showAll ? '1' : '0'); } catch (x) {} drawMap(); };
+function pick(name) { picked = picked === name ? null : name; drawMap(); }
+$('#map').addEventListener('click', e => { const g = e.target.closest('[data-site]'); pick(g ? g.dataset.site : null); });
+$('#map').addEventListener('keydown', e => { const g = e.target.closest('[data-site]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.site); } });
+$('#mapInfo').addEventListener('click', e => {
+  const b = e.target.closest('[data-pick]'); if (b) pick(b.dataset.pick);
+  if (e.target.closest('#mQuick')) { const l = latest(), d = l ? similar(l) : blank(); d.site = e.target.closest('#mQuick').dataset.site; openForm(d, 'Quick log', true); }
+});
+
 $('#q').oninput = render;
 $('#sort').onchange = render;
 document.addEventListener('click', e => {
@@ -921,6 +1094,7 @@ function setUnits(i) {
 $('#uM').onclick = () => setUnits(false);
 $('#uI').onclick = () => setUnits(true);
 setUnits(imp);
+try { if (localStorage.getItem('divelog.tab') === 'map') setTab('map'); } catch (e) {}
 boot();
 }
 </script>
