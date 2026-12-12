@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app for recording every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -65,6 +65,7 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 .nums span{font-size:13px;color:var(--mute)}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tags span{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.tags .todo{background:#ffe3db;color:#a3301a}
 .stars,.tags .stars{color:var(--coral);letter-spacing:2px}
 .none{text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
 .none h2{color:var(--ink);font-size:24px;margin-bottom:8px}
@@ -123,7 +124,8 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
         <div class="units" role="group" aria-label="Units">
           <button id="uM" aria-pressed="true">Metric</button><button id="uI" aria-pressed="false">Imperial</button>
         </div>
-        <button class="primary" id="add">+ Log a dive</button>
+        <button class="ghost" id="add">Full log</button>
+        <button class="primary" id="quick">+ Quick log</button>
       </div>
     </div>
     <div class="stats" id="stats"></div>
@@ -155,14 +157,14 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
   <form id="f" method="dialog" novalidate>
     <div class="dhead"><h2 id="fTitle">Log a dive</h2><button type="button" id="fx" aria-label="Close">Close</button></div>
     <div class="dbody" id="fields"></div>
-    <div class="foot"><span class="err" id="ferr"></span><button type="button" class="ghost" id="fc">Cancel</button><button class="primary" id="fs">Save dive</button></div>
+    <div class="foot"><span class="err" id="ferr"></span><button type="button" class="ghost" id="fc">Cancel</button><button type="button" id="fMore">More fields</button><button class="primary" id="fs">Save dive</button></div>
   </form>
 </dialog>
 
 <dialog id="view">
   <div class="dhead"><h2 id="vTitle"></h2><button type="button" id="vx" aria-label="Close">Close</button></div>
   <div class="dbody" id="vBody"></div>
-  <div class="foot"><button class="ghost" id="vDel">Delete</button><button id="vDup">Log similar dive</button><button class="primary" id="vEdit">Edit</button></div>
+  <div class="foot"><button class="ghost" id="vDel">Delete</button><button id="vDup">Quick log next dive</button><button class="primary" id="vEdit">Edit</button></div>
 </dialog>
 
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
@@ -249,6 +251,10 @@ const GROUPS = [
   ]]
 ];
 const FIELDS = GROUPS.flatMap(g => g[1]);
+// quick log: what a basic wrist computer's logbook screen shows, plus the site
+const QK = ['date', 'time', 'maxDepth', 'bottomTime', 'waterTemp', 'site'];
+const QUICK = [['From your computer', QK.map(k => ({...FIELDS.find(f => f.k === k), wide: 0}))]];
+QUICK[0][1].find(f => f.k === 'bottomTime').l = 'Dive time';
 
 /* ---------- data layer: claude db when available, else this browser ---------- */
 let dives = [], mode = 'loading', db = null, uid = null;
@@ -338,7 +344,7 @@ function render() {
   };
   const list = dives.filter(d => !q || ['site', 'location', 'buddy', 'life', 'notes', 'center', 'kind', 'no'].some(k => String(d[k] ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
   if (mode === 'loading') $('#list').innerHTML = '';
-  else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Log your first dive: site, depth, bottom time, air and conditions. Only the starred basics are required.</p><div class="acts"><button class="primary" id="add2">+ Log your first dive</button><button id="ex">Add 3 example dives</button></div></div>`;
+  else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="ex">Add 3 example dives</button></div></div>`;
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
   else $('#list').innerHTML = list.map(d => `
     <article class="dive" tabindex="0" data-id="${esc(d.id)}" aria-label="Dive ${esc(d.no)} at ${esc(d.site)}">
@@ -348,15 +354,15 @@ function render() {
         <div><b>${esc(d.bottomTime ?? '—')} min</b><span>bottom time</span></div>
         <div><b>${d.waterTemp != null && d.waterTemp !== '' ? esc(fmt('temp', d.waterTemp)) : '—'}</b><span>water</span></div>
       </div>
-      <div class="tags">${[d.kind, d.entry, d.gas === 'Air' ? '' : d.gas + (d.o2 ? ' ' + d.o2 + '%' : ''), d.vis ? 'vis ' + fmt('dist', d.vis) : '', d.buddy ? 'with ' + d.buddy : ''].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}${d.rating ? `<span class="stars" aria-label="${d.rating} of 5">${'★'.repeat(d.rating)}</span>` : ''}</div>
+      <div class="tags">${[d.kind, d.entry, d.gas === 'Air' ? '' : d.gas + (d.o2 ? ' ' + d.o2 + '%' : ''), d.vis ? 'vis ' + fmt('dist', d.vis) : '', d.buddy ? 'with ' + d.buddy : ''].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}${d.quick ? '<span class="todo">Quick log · tap to add details</span>' : ''}${d.rating ? `<span class="stars" aria-label="${d.rating} of 5">${'★'.repeat(d.rating)}</span>` : ''}</div>
     </article>`).join('');
   $('#where').textContent = mode === 'db' ? 'Saved to your logbook in your Claude account. Only you can see your dives.' : mode === 'local' ? 'Saved in this browser on this device. Use Copy as CSV to keep a backup.' : '';
 }
 
 /* ---------- form ---------- */
-let editing = null;
-function buildForm(d) {
-  $('#fields').innerHTML = GROUPS.map(([g, fs]) => `<fieldset><legend>${g}</legend><div class="grid">${fs.map(f => {
+let editing = null, quickMode = false;
+function buildForm(d, groups) {
+  $('#fields').innerHTML = (quickMode ? `<p class="note" style="margin:0 0 14px">Copy these from your computer's logbook screen. Gear, buddy and location carry over from your last dive.</p>` : '') + groups.map(([g, fs]) => `<fieldset><legend>${g}</legend><div class="grid">${fs.map(f => {
     const id = 'f_' + f.k, lab = f.l + (f.u ? ` (${unit(f.u)})` : '') + (f.req ? ' *' : '');
     let v = d[f.k];
     if (f.u && v != null && v !== '') v = f.u === 'press' && imp ? Math.round(show(f.u, v)) : r1(show(f.u, v));
@@ -376,12 +382,14 @@ function paintStars() {
   document.querySelectorAll('.rate label').forEach((l, i) => l.classList.toggle('on', i < c));
 }
 function today() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
-function openForm(d, title) {
-  editing = d;
+function openForm(d, title, quick) {
+  editing = d; quickMode = !!quick;
+  $('#fMore').hidden = !quick;
+  $('#fs').textContent = quick ? 'Save quick log' : 'Save dive';
   $('#fTitle').textContent = title;
   $('#ferr').textContent = '';
-  buildForm(d);
-  $('#form').showModal();
+  buildForm(d, quick ? QUICK : GROUPS);
+  if (!$('#form').open) $('#form').showModal();
   $('#form .dbody').scrollTop = 0;
   $('#form').scrollTop = 0;
 }
@@ -391,21 +399,30 @@ function similar(d) {
   const keep = ['location', 'entry', 'kind', 'gas', 'o2', 'tank', 'suit', 'weight', 'computer', 'buddy', 'center', 'water', 'weather', 'surface'];
   const n = blank(); keep.forEach(k => { if (d[k] != null) n[k] = d[k]; });
   if (d.date === today()) n.site = d.site;
-  openForm(n, 'Log a dive');
+  return n;
 }
-
-$('#f').addEventListener('change', e => { if (e.target.name === 'rating') paintStars(); });
-$('#f').addEventListener('submit', e => {
-  e.preventDefault();
+const latest = () => [...dives].sort((a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')) || b.no - a.no)[0];
+function quickDive() { const l = latest(); openForm(l ? similar(l) : blank(), 'Quick log', true); }
+// read the fields currently on screen into a copy of the dive
+function readForm() {
   const d = {...editing};
-  for (const f of FIELDS) {
+  for (const f of (quickMode ? QUICK : GROUPS).flatMap(g => g[1])) {
     if (f.t === 'rate') { d.rating = +($('#fields input[name=rating]:checked')?.value || 0) || null; continue; }
     const raw = $('#f_' + f.k).value.trim();
     if (f.t === 'number') d[f.k] = raw === '' ? null : (f.u ? r1(store(f.u, raw) * 100) / 100 : +raw);
     else if (f.t === 'tank') d[f.k] = raw === '' ? null : +raw;
     else d[f.k] = raw;
   }
-  const miss = FIELDS.filter(f => f.req && (d[f.k] == null || d[f.k] === '')).map(f => f.l.toLowerCase());
+  return d;
+}
+$('#fMore').onclick = () => openForm(readForm(), editing.id ? `Edit dive #${editing.no}` : 'Log a dive');
+
+$('#f').addEventListener('change', e => { if (e.target.name === 'rating') paintStars(); });
+$('#f').addEventListener('submit', e => {
+  e.preventDefault();
+  const d = readForm();
+  if (quickMode) d.quick = true; else delete d.quick;
+  const miss = (quickMode ? QUICK : GROUPS).flatMap(g => g[1]).filter(f => f.req && (d[f.k] == null || d[f.k] === '')).map(f => f.l.toLowerCase());
   if (miss.length) { $('#ferr').textContent = 'Please add ' + miss.join(', ') + '.'; return; }
   if (d.pStart != null && d.pEnd != null && d.pEnd > d.pStart) { $('#ferr').textContent = 'End pressure is higher than start pressure.'; return; }
   if (d.avgDepth != null && d.avgDepth > d.maxDepth) { $('#ferr').textContent = 'Average depth is deeper than max depth.'; return; }
@@ -414,7 +431,8 @@ $('#f').addEventListener('submit', e => {
   d.updated = now;
   put(d);
   $('#form').close();
-  toast(editing.id ? 'Dive updated' : `Dive #${d.no} logged`);
+  if (d.quick) toast(`Dive #${d.no} logged`, () => openForm(d, `Edit dive #${d.no}`), 'Add details');
+  else toast(editing.id ? 'Dive updated' : `Dive #${d.no} logged`);
 });
 $('#fc').onclick = $('#fx').onclick = () => $('#form').close();
 
@@ -470,7 +488,7 @@ function drawProfile(d) {
 }
 $('#vx').onclick = () => $('#view').close();
 $('#vEdit').onclick = () => { const d = viewing; $('#view').close(); openForm(d, `Edit dive #${d.no}`); };
-$('#vDup').onclick = () => { const d = viewing; $('#view').close(); similar(d); };
+$('#vDup').onclick = () => { const d = viewing; $('#view').close(); openForm(similar(d), 'Quick log', true); };
 $('#vDel').onclick = () => {
   const d = viewing; $('#view').close(); del(d.id);
   toast(`Dive #${d.no} deleted`, () => put(d));
@@ -478,8 +496,8 @@ $('#vDel').onclick = () => {
 
 /* ---------- toast with undo ---------- */
 let tt, undoFn;
-function toast(msg, undo) {
-  $('#tMsg').textContent = msg; undoFn = undo;
+function toast(msg, undo, label = 'Undo') {
+  $('#tMsg').textContent = msg; undoFn = undo; $('#tUndo').textContent = label;
   $('#tUndo').style.display = undo ? '' : 'none';
   $('#toast').style.display = 'flex';
   clearTimeout(tt); tt = setTimeout(() => $('#toast').style.display = 'none', undo ? 7000 : 3000);
@@ -523,10 +541,12 @@ function examples() {
 
 /* ---------- events ---------- */
 $('#add').onclick = newDive;
+$('#quick').onclick = quickDive;
 $('#q').oninput = render;
 $('#sort').onchange = render;
 document.addEventListener('click', e => {
   if (e.target.id === 'add2') newDive();
+  if (e.target.id === 'quick2') quickDive();
   if (e.target.id === 'ex') examples();
   const c = e.target.closest('.dive,.bar'); if (c) openView(c.dataset.id);
 });
