@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06406b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dive log">
+<script>
+// home-screen install files live beside this page on the website copy; skip them inside Claude
+if (!window.claude && window.self === window.top) document.write('<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">');
+</script>
+
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, import dives from a CSV file, and see every dive site on a drawn map of Florida. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, import dives from a CSV file, and see every dive site on a drawn map of Florida. The website copy installs to a phone's home screen and works offline. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -22,12 +32,12 @@ button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.dive:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .primary{background:var(--coral);border-color:var(--coral);color:#fff}
 .ghost{background:transparent}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
 
 /* sea band */
 header{background:linear-gradient(180deg,#0a5d8f 0%,var(--sea) 38%,var(--deep) 100%);color:#fff;position:relative;overflow:hidden}
 header .rays{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,rgba(255,255,255,.07) 0 40px,transparent 40px 110px);mask:linear-gradient(#000,transparent 70%)}
-.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:22px 10px;position:relative}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:calc(22px + env(safe-area-inset-top, 0px)) 10px;position:relative}
 .top h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em}
 .top p{margin:2px 0 0;color:#bfe6f2;font-size:15px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -49,7 +59,7 @@ header .rays{position:absolute;inset:0;pointer-events:none;background:repeating-
 .reef{display:block;width:100%;height:46px;margin-top:-1px}
 
 /* toolbar + list */
-main{padding-block:20px 60px}
+main{padding-block:20px calc(60px + env(safe-area-inset-bottom, 0px))}
 .bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .bar2 input[type=search]{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card)}
 select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
@@ -148,7 +158,13 @@ textarea{min-height:88px;resize:vertical}
 .big span{font-size:13px;color:var(--mute)}
 .txt{white-space:pre-wrap;margin:0 0 14px}
 h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:9;max-width:calc(100% - 32px)}
+#inst{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:16px}
+#inst[hidden]{display:none}
+@media(max-width:700px){#inst{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));margin:0;z-index:8;background:var(--card);box-shadow:0 10px 40px rgba(0,20,40,.35)}}
+#inst img{width:44px;height:44px;border-radius:10px;flex:none}
+#inst div{flex:1 1 220px}
+#inst p{margin:0;font-size:14px;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:9;max-width:calc(100% - 32px)}
 #toast button{background:transparent;color:#7fe0ea;border-color:rgba(255,255,255,.3)}
 .units{display:flex;border:1px solid rgba(255,255,255,.35);border-radius:12px;overflow:hidden}
 .units button{border:0;border-radius:0;background:transparent;color:#fff}
@@ -182,6 +198,7 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
 </header>
 
 <main class="wrap">
+  <div id="inst" hidden role="region" aria-label="Install"><img src="icons/icon-192.png" alt=""><div><b id="instT"></b><p id="instP"></p></div><button class="primary" id="instGo" hidden>Install</button><button class="ghost" id="instX">Not now</button></div>
   <div class="bar2">
     <input type="search" id="q" placeholder="Search site, area, buddy, marine life…" aria-label="Search dives">
     <select id="sort" aria-label="Sort dives">
@@ -1096,6 +1113,29 @@ $('#uI').onclick = () => setUnits(true);
 setUnits(imp);
 try { if (localStorage.getItem('divelog.tab') === 'map') setTab('map'); } catch (e) {}
 boot();
+
+/* ---------- home-screen install (website copy only) ---------- */
+{
+  const inClaude = !!window.claude || window.self !== window.top;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!inClaude && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!inClaude && standalone) navigator.storage?.persist?.().catch(() => {});
+  let dismissed = false, deferred = null;
+  try { dismissed = localStorage.getItem('divelog.inst') === '0'; } catch (e) {}
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const show = (title, text, btn) => {
+    $('#instT').textContent = title; $('#instP').textContent = text;
+    $('#instGo').hidden = !btn; $('#inst').hidden = false;
+  };
+  if (!inClaude && !standalone && !dismissed) {
+    if (ios) show('Put Dive log on your home screen', 'Tap Share, then “Add to Home Screen”. Works offline. Already logged dives here? Copy as CSV first, then Import CSV in the app.', false);
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; show('Install Dive log', 'Get it on your home screen or desktop. It opens in its own window and works offline.', true); });
+  }
+  $('#instGo').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice.catch(() => {}); deferred = null; $('#inst').hidden = true; };
+  $('#instX').onclick = () => { $('#inst').hidden = true; try { localStorage.setItem('divelog.inst', '0'); } catch (e) {} };
+  addEventListener('appinstalled', () => { $('#inst').hidden = true; toast('Dive log installed'); });
+}
 }
 </script>
 </body>

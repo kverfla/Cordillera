@@ -1,0 +1,17 @@
+{
+  "name": "Dive log",
+  "short_name": "Dive log",
+  "description": "Log scuba dives: depth, bottom time, air, conditions, gear and notes, with a map of your Florida dive sites.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#032a4a",
+  "theme_color": "#06406b",
+  "categories": ["sports", "lifestyle", "utilities"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
