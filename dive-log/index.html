@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -141,7 +141,7 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
 
 <main class="wrap">
   <div class="bar2">
-    <input type="search" id="q" placeholder="Search site, location, buddy, marine life…" aria-label="Search dives">
+    <input type="search" id="q" placeholder="Search site, area, buddy, marine life…" aria-label="Search dives">
     <select id="sort" aria-label="Sort dives">
       <option value="new">Newest first</option><option value="old">Oldest first</option>
       <option value="deep">Deepest</option><option value="long">Longest bottom time</option><option value="rate">Best rated</option>
@@ -196,6 +196,49 @@ const store = (u, v) => {
 };
 const r1 = v => Math.round(v * 10) / 10;
 const fmt = (u, v) => { const s = show(u, v); return s == null ? '' : (u === 'press' && imp ? Math.round(s) : r1(s)) + ' ' + unit(u); };
+
+
+/* ---------- known Florida dive sites: suggested in the site field, matched by search ---------- */
+const AREAS = {
+  KL: 'Key Largo, Florida Keys', IS: 'Islamorada, Florida Keys', MA: 'Marathon, Florida Keys', LK: 'Lower Keys, Florida Keys',
+  KW: 'Key West, Florida Keys', DT: 'Dry Tortugas, Florida Keys', BI: 'Biscayne National Park, Miami', MI: 'Miami',
+  BR: 'Fort Lauderdale / Broward', PO: 'Pompano Beach / Deerfield', BO: 'Boca Raton', DB: 'Delray / Boynton Beach',
+  PB: 'Palm Beach', RB: 'Riviera Beach / Singer Island', JU: 'Jupiter / Juno Beach',
+  HS: 'High Springs, Florida springs', FW: 'Fort White, Florida springs', WI: 'Williston, Florida springs',
+  LU: 'Luraville / Branford, Florida springs', LE: 'Lee, Florida springs', CH: 'Chiefland / Fanning, Florida springs',
+  OC: 'Ocala / Dunnellon, Florida springs', CR: 'Crystal River, Florida springs', OR: 'Orange City, Florida springs',
+  WW: 'Weeki Wachee, Florida springs', PA: 'Panhandle, Florida springs'
+};
+const SITES = Object.entries({
+  KL: ['Molasses Reef', 'French Reef', 'Christmas Tree Cave (French Reef)', 'Elbow Reef', 'Carysfort Reef', 'Grecian Rocks', 'Key Largo Dry Rocks (Christ of the Abyss)', 'North Dry Rocks', 'White Bank Dry Rocks', 'Horseshoe Reef', 'Pickles Reef', 'Conch Reef', 'Conch Wall', 'Spiegel Grove wreck', 'USCGC Duane wreck', 'USCGC Bibb wreck', 'Benwood wreck', 'City of Washington wreck'],
+  IS: ['Alligator Reef', 'Eagle wreck', 'Davis Reef', 'Crocker Reef', 'Hen and Chickens Reef', 'Cheeca Rocks'],
+  MA: ['Sombrero Reef', 'Thunderbolt wreck', 'Coffins Patch', 'Delta Shoal'],
+  LK: ['Looe Key Reef', 'Adolphus Busch wreck', 'American Shoal'],
+  KW: ['USNS Vandenberg wreck', 'Western Sambo', 'Eastern Dry Rocks', 'Sand Key', 'Rock Key', "Joe's Tug", 'Cayman Salvor wreck', 'Ten Fathom Ledge'],
+  DT: ['Windjammer wreck (Avanti)', 'Fort Jefferson moat wall'],
+  BI: ['Fowey Rocks', 'Mandalay wreck', 'Erl King wreck', 'Long Reef', 'Triumph Reef'],
+  MI: ['Neptune Memorial Reef', 'Orion wreck', 'Doc DeMilly wreck', 'Ultra Freeze wreck', 'Blue Fire wreck', 'Biscayne wreck', 'Emerald Reef'],
+  BR: ['Mercedes I wreck', 'Rodeo 25 wreck', 'Jim Atria wreck', 'Tenneco Towers', 'Datura Avenue shore dive (Lauderdale-by-the-Sea)', 'Qualifier 105 wreck'],
+  PO: ['SS Copenhagen wreck', 'Lady Luck wreck', 'Caicos Express wreck', 'Ancient Mariner wreck', 'Hillsboro Ledge'],
+  BO: ['Hydro Atlantic wreck', 'Sea Emperor wreck'],
+  DB: ['Delray wreck (Inchulva)', 'Lofthus wreck', 'Ana Cecilia wreck', 'Castor wreck'],
+  PB: ['Breakers Reef', "Paul's Reef", 'Shark Canyon'],
+  RB: ['Blue Heron Bridge (Phil Foster Park)', 'Amaryllis wreck', 'Mispah wreck'],
+  JU: ['Juno Ledge', 'Captain Kidd wreck', 'Zion Train wreck'],
+  HS: ["Ginnie Springs – Devil's Eye / Devil's Ear", 'Ginnie Springs – Ballroom', 'Ginnie Springs – Little Devil', 'Poe Springs', 'Gilchrist Blue Springs', 'Hornsby Spring'],
+  FW: ['Rum Island Spring', 'Ichetucknee – Blue Hole (Jug Spring)'],
+  WI: ['Blue Grotto', "Devil's Den"],
+  LU: ['Peacock Springs – Peacock I', 'Orange Grove Sink', 'Olsen Sink', 'Little River Spring', 'Royal Spring', 'Troy Spring', 'Telford Spring', 'Branford Spring'],
+  LE: ['Madison Blue Spring'],
+  CH: ['Manatee Springs – Catfish Hotel', 'Manatee Springs', 'Fanning Springs', 'Hart Springs', 'Otter Springs'],
+  OC: ['Rainbow River drift dive', 'Paradise Springs', 'Alexander Springs'],
+  CR: ['Kings Spring (Kings Bay)'],
+  OR: ['Blue Spring State Park'],
+  WW: ["Eagle's Nest Sink"],
+  PA: ['Vortex Spring', 'Morrison Springs', 'Jackson Blue Spring', "Merritt's Mill Pond", 'Cypress Spring']
+}).flatMap(([a, names]) => names.map(n => [n, AREAS[a]]));
+const siteArea = name => (SITES.find(x => x[0].toLowerCase() === String(name || '').trim().toLowerCase()) || [])[1];
+document.body.insertAdjacentHTML('beforeend', `<datalist id="sites">${SITES.map(([n, a]) => `<option value="${esc(n)}">${esc(a)}</option>`).join('')}</datalist>`);
 
 const TANKS = [['', '—'], [10, '10 L steel'], [11.1, 'AL80 (11.1 L)'], [12, '12 L steel'], [12.9, 'HP100 (12.9 L)'], [15, '15 L steel'], [18, '18 L / double']];
 
@@ -342,7 +385,7 @@ function render() {
     long: (a, b) => (b.bottomTime || 0) - (a.bottomTime || 0),
     rate: (a, b) => (b.rating || 0) - (a.rating || 0)
   };
-  const list = dives.filter(d => !q || ['site', 'location', 'buddy', 'life', 'notes', 'center', 'kind', 'no'].some(k => String(d[k] ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
+  const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
   if (mode === 'loading') $('#list').innerHTML = '';
   else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="ex">Add 3 example dives</button></div></div>`;
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
@@ -373,7 +416,8 @@ function buildForm(d, groups) {
     if (f.t === 'area') return `<label${cls}>${lab}<textarea id="${id}">${esc(v)}</textarea></label>`;
     if (f.t === 'rate') return `<div${cls}><span style="font-size:14px;color:var(--mute)">${lab}</span><div class="rate" id="${id}">${[1, 2, 3, 4, 5].map(i => `<input type="radio" name="rating" id="r${i}" value="${i}"${+v === i ? ' checked' : ''}><label for="r${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</label>`).join('')}</div></div>`;
     const extra = f.t === 'number' ? ` inputmode="decimal" step="any" min="0"` : '';
-    return `<label${cls}>${lab}<input id="${id}" type="${f.t}" value="${esc(v)}"${extra}></label>`;
+    const list = f.k === 'site' ? ' list="sites" autocomplete="off" placeholder="Start typing, e.g. Molasses or Ginnie"' : '';
+    return `<label${cls}>${lab}<input id="${id}" type="${f.t}" value="${esc(v)}"${extra}${list}></label>`;
   }).join('')}</div></fieldset>`).join('');
   paintStars();
 }
@@ -413,8 +457,17 @@ function readForm() {
     else if (f.t === 'tank') d[f.k] = raw === '' ? null : +raw;
     else d[f.k] = raw;
   }
+  // a known site sets the location in quick log (where the field isn't shown) or when location is blank
+  const a = siteArea(d.site);
+  if (a && (quickMode || !d.location)) d.location = a;
   return d;
 }
+// picking a known site fills location in the full form
+$('#f').addEventListener('input', e => {
+  if (e.target.id !== 'f_site') return;
+  const a = siteArea(e.target.value), loc = $('#f_location');
+  if (a && loc && (!loc.value || Object.values(AREAS).includes(loc.value))) loc.value = a;
+});
 $('#fMore').onclick = () => openForm(readForm(), editing.id ? `Edit dive #${editing.no}` : 'Log a dive');
 
 $('#f').addEventListener('change', e => { if (e.target.name === 'rating') paintStars(); });
