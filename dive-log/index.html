@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -65,6 +65,17 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 .nums span{font-size:13px;color:var(--mute)}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tags span{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.mic{display:grid;gap:8px;background:var(--soft);border-radius:14px;padding:12px;margin-bottom:16px}
+.mic .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mic p{margin:0;font-size:14px;color:var(--mute)}
+.micb{display:inline-flex;align-items:center;gap:8px;background:var(--sea);border-color:var(--sea);color:#fff}
+.micb svg{width:20px;height:20px;fill:currentColor}
+.micb.on{background:var(--coral);border-color:var(--coral)}
+@media(prefers-reduced-motion:no-preference){.micb.on{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,107,74,.25)}}}
+#heard{font-size:15px;color:var(--ink);min-height:1em}
+#heard em{color:var(--mute)}
+.filled{outline:2px solid var(--teal);background:var(--soft)!important}
+.nmic{justify-self:start;min-height:36px;font-size:14px}
 .tags .todo{background:#ffe3db;color:#a3301a}
 .stars,.tags .stars{color:var(--coral);letter-spacing:2px}
 .none{text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
@@ -322,7 +333,116 @@ async function del(id) {
 
 function useLocal() { if (mode !== 'loading') return; mode = 'local'; dives = readLocal(); render(); }
 
+/* ---------- speak a dive (Claude dictation; Chromium browsers and the desktop app) ---------- */
+let dict = null, listening = false, micTarget = '', heard = '';
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1a7 7 0 0 0 6-6.9z"/></svg>';
+function micBar() {
+  if (!dict) return '';
+  const eg = imp ? 'Molasses Reef, 60 feet, 45 minutes, water 79 degrees, in at 9:30' : 'Molasses Reef, 18 meters, 45 minutes, water 26 degrees, in at 9:30';
+  return `<div class="mic"><div class="row"><button type="button" class="micb" id="mDive">${MIC}<span>Speak your dive</span></button><p>Say it like: “${eg}”.${quickMode ? '' : ' You can add buddy, visibility and start and end pressure too.'}</p></div><div id="heard" aria-live="polite"></div></div>`;
+}
+const norm = t => t.toLowerCase().replace(/[’']/g, '').replace(/[–—-]/g, ' ');
+const STOP = new Set(['springs', 'spring', 'reef', 'wreck', 'the', 'of', 'sink', 'state', 'park', 'uscgc', 'usns', 'ss', 'dive', 'shore']);
+function findSite(t) {
+  const words = new Set(norm(t).match(/[a-z0-9]+/g) || []);
+  let best = null, score = 0;
+  for (const [n] of SITES) {
+    const sig = (norm(n).match(/[a-z0-9]+/g) || []).filter(w => !STOP.has(w));
+    if (sig.length && sig.every(w => words.has(w)) && sig.length > score) { best = n; score = sig.length; }
+  }
+  if (best) return best;
+  const lead = t.split(/\d/)[0].replace(/\b(dive|site|at|was|i|we|went|to)\b/gi, ' ').replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
+  return lead.length > 1 && lead.length < 45 ? lead.replace(/\b\w/g, c => c.toUpperCase()) : '';
+}
+// returns {key: metric value} for numbers, strings for text
+function parseSpeech(raw) {
+  const t = raw.toLowerCase().replace(/,(?=\d{3}\b)/g, ''), out = {};
+  const before = i => t.slice(Math.max(0, i - 22), i);
+  const L = { m: 1, meter: 1, meters: 1, metre: 1, metres: 1, ft: 1 / 3.28084, foot: 1 / 3.28084, feet: 1 / 3.28084 };
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(meters?|metres?|m|feet|foot|ft)\b/g)) {
+    const v = +m[1] * L[m[2]], b = before(m.index);
+    if (/vis/.test(b)) out.vis ??= v; else if (/av(e|g)/.test(b)) out.avgDepth ??= v; else out.maxDepth ??= v;
+  }
+  if (out.vis == null) { const m = t.match(/vis\w*\D{0,12}?(\d+(?:\.\d+)?)/); if (m) out.vis = imp ? +m[1] / 3.28084 : +m[1]; }
+  for (const m of t.matchAll(/(\d+)\s*(?:minutes?|mins?)\b/g)) {
+    if (/surface|interval/.test(before(m.index))) out.surfInt ??= +m[1];
+    else if (/total|run/.test(before(m.index))) out.totalTime ??= +m[1];
+    else out.bottomTime ??= +m[1];
+  }
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(?:°|degrees?|deg)\s*(celsius|fahrenheit|c|f)?\b/g)) {
+    const f = m[2] ? m[2][0] === 'f' : imp, v = f ? (+m[1] - 32) * 5 / 9 : +m[1];
+    if (/air/.test(before(m.index))) out.airTemp ??= v; else out.waterTemp ??= v;
+  }
+  const pr = [...t.matchAll(/(\d+)\s*(bar|psi)\b/g)].map(m => m[2] === 'psi' ? +m[1] / 14.5038 : +m[1]);
+  if (pr.length) { out.pStart = pr[0]; if (pr[1] != null) out.pEnd = pr[1]; }
+  // time in: "9:30", "9:30 am", "at 2 pm", "at 9 30"
+  const tm = t.match(/\b(\d{1,2}):(\d{2})\s*([ap])?\.?\s?m?\b/) || t.match(/\b(?:at|in at|time)\s+(\d{1,2})(?:\s(\d{2}))?\s*([ap])?\.?\s?m?\b(?!\s*(?:met|feet|ft|min|deg|bar|psi))/);
+  if (tm) {
+    let h = +tm[1]; const mi = +(tm[2] || 0), ap = tm[3];
+    if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+    if (h < 24 && mi < 60) out.time = String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+  }
+  const bd = raw.match(/\bbuddy\s+(?:was\s+|is\s+)?([A-Za-z][\w'-]*(?:\s+[A-Z][\w'-]*)?)/i);
+  if (bd) out.buddy = bd[1].replace(/\b\w/g, c => c.toUpperCase());
+  const site = findSite(raw); if (site) out.site = site;
+  return out;
+}
+const UNIT_OF = Object.fromEntries(FIELDS.filter(f => f.u).map(f => [f.k, f.u]));
+const LABEL_OF = Object.fromEntries(FIELDS.map(f => [f.k, f.l]));
+function applySpeech(text) {
+  const got = parseSpeech(text), done = [];
+  for (const [k, v] of Object.entries(got)) {
+    const el = $('#f_' + k), u = UNIT_OF[k];
+    if (el) {
+      el.value = typeof v === 'number' ? (u && u !== 'min' ? (u === 'press' && imp ? Math.round(show(u, v)) : r1(show(u, v))) : v) : v;
+      el.classList.add('filled');
+    } else editing[k] = typeof v === 'number' && u && u !== 'min' ? r1(v * 100) / 100 : v;
+    done.push((QUICK[0][1].find(f => f.k === k && quickMode) || {}).l || LABEL_OF[k]);
+  }
+  const a = siteArea(got.site), loc = $('#f_location');
+  if (a && loc) { loc.value = a; loc.classList.add('filled'); }
+  return done;
+}
+function showHeard(final, partial, done) {
+  const h = $('#heard'); if (!h) return;
+  h.innerHTML = (final || partial) ? `${esc(final)} <em>${esc(partial)}</em>` : '';
+  if (done) h.insertAdjacentHTML('beforeend', done.length ? `<p>Filled in: ${esc(done.join(', '))}. Check them, then save.</p>` : `<p>Couldn't pick out any numbers. Try “18 meters, 45 minutes”.</p>`);
+}
+function micButtons() {
+  for (const b of document.querySelectorAll('.micb')) {
+    const on = listening && b.id === (micTarget === 'notes' ? 'mNotes' : 'mDive');
+    b.classList.toggle('on', on);
+    b.querySelector('span').textContent = on ? 'Stop' : b.id === 'mNotes' ? 'Dictate notes' : 'Speak your dive';
+  }
+}
+function micClick(target) {
+  if (listening) { dict.stop().catch(() => {}); return; }
+  micTarget = target; heard = '';
+  document.querySelectorAll('.filled').forEach(e => e.classList.remove('filled'));
+  dict.start().catch(e => {
+    const r = e?.code || e?.message || '';
+    showHeard('', '', null);
+    if ($('#heard')) $('#heard').textContent = /not_granted/.test(r) ? 'Microphone access was turned down, so typing is the way for now.' : 'The mic could not start. Try again, or type instead.';
+  });
+}
+function initDictation(d) {
+  dict = d;
+  d.onPartial(({text}) => { if (micTarget === 'dive') showHeard(heard, text); });
+  d.onFinal(({text}) => {
+    if (micTarget === 'notes') { const n = $('#f_notes'); if (n) n.value = (n.value ? n.value.replace(/\s*$/, ' ') : '') + text.trim(); return; }
+    heard = (heard + ' ' + text).trim();
+    showHeard(heard, '', applySpeech(heard));
+  });
+  d.onState(({state}) => { listening = state === 'listening'; micButtons(); });
+  if ($('#form').open) buildForm(readForm(), quickMode ? QUICK : GROUPS);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.micb'); if (!b || !dict) return;
+  micClick(b.id === 'mNotes' ? 'notes' : 'dive');
+});
+
 function boot() {
+  window.claude?.use?.('dictation').then(d => { if (d) initDictation(d); }).catch(() => {});
 if (!window.claude?.use) useLocal();
 else {
   const t = setTimeout(useLocal, 10000);
@@ -405,7 +525,7 @@ function render() {
 /* ---------- form ---------- */
 let editing = null, quickMode = false;
 function buildForm(d, groups) {
-  $('#fields').innerHTML = (quickMode ? `<p class="note" style="margin:0 0 14px">Copy these from your computer's logbook screen. Gear, buddy and location carry over from your last dive.</p>` : '') + groups.map(([g, fs]) => `<fieldset><legend>${g}</legend><div class="grid">${fs.map(f => {
+  $('#fields').innerHTML = micBar() + (quickMode ? `<p class="note" style="margin:0 0 14px">Copy these from your computer's logbook screen. Gear, buddy and location carry over from your last dive.</p>` : '') + groups.map(([g, fs]) => `<fieldset><legend>${g}</legend><div class="grid">${fs.map(f => {
     const id = 'f_' + f.k, lab = f.l + (f.u ? ` (${unit(f.u)})` : '') + (f.req ? ' *' : '');
     let v = d[f.k];
     if (f.u && v != null && v !== '') v = f.u === 'press' && imp ? Math.round(show(f.u, v)) : r1(show(f.u, v));
@@ -413,7 +533,7 @@ function buildForm(d, groups) {
     const cls = f.wide ? ' class="wide"' : '';
     if (f.t === 'sel') return `<label${cls}>${lab}<select id="${id}">${f.o.map(o => `<option${o === v ? ' selected' : ''} value="${esc(o)}">${esc(o || '—')}</option>`).join('')}</select></label>`;
     if (f.t === 'tank') return `<label${cls}>${lab}<select id="${id}">${TANKS.map(([val, t]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-    if (f.t === 'area') return `<label${cls}>${lab}<textarea id="${id}">${esc(v)}</textarea></label>`;
+    if (f.t === 'area') return `<label${cls}>${lab}<textarea id="${id}">${esc(v)}</textarea>${dict && f.k === 'notes' ? `<button type="button" class="micb nmic" id="mNotes">${MIC}<span>Dictate notes</span></button>` : ''}</label>`;
     if (f.t === 'rate') return `<div${cls}><span style="font-size:14px;color:var(--mute)">${lab}</span><div class="rate" id="${id}">${[1, 2, 3, 4, 5].map(i => `<input type="radio" name="rating" id="r${i}" value="${i}"${+v === i ? ' checked' : ''}><label for="r${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</label>`).join('')}</div></div>`;
     const extra = f.t === 'number' ? ` inputmode="decimal" step="any" min="0"` : '';
     const list = f.k === 'site' ? ' list="sites" autocomplete="off" placeholder="Start typing, e.g. Molasses or Ginnie"' : '';
@@ -488,6 +608,7 @@ $('#f').addEventListener('submit', e => {
   else toast(editing.id ? 'Dive updated' : `Dive #${d.no} logged`);
 });
 $('#fc').onclick = $('#fx').onclick = () => $('#form').close();
+$('#form').addEventListener('close', () => { if (listening) dict.stop().catch(() => {}); });
 
 /* ---------- detail view ---------- */
 let viewing = null;
