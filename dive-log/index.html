@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dive log</title>
+<meta name="claude:search" content="A scuba diving logbook app for recording every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#031526);--ink:light-dark(#0a2238,#e4f3fa);--mute:light-dark(#4f6a80,#93b3c6);
+--sea:#06406b;--deep:#032a4a;--teal:light-dark(#0b8fa3,#3cc8d8);--coral:#ff6b4a;--coralink:light-dark(#c63d1f,#ff8a6e);
+--card:light-dark(#ffffff,#072238);--line:light-dark(#d5e6ee,#173a55);--soft:light-dark(#e9f7fa,#0a2c47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:600}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:500}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.dive:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.primary{background:var(--coral);border-color:var(--coral);color:#fff}
+.ghost{background:transparent}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+
+/* sea band */
+header{background:linear-gradient(180deg,#0a5d8f 0%,var(--sea) 38%,var(--deep) 100%);color:#fff;position:relative;overflow:hidden}
+header .rays{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,rgba(255,255,255,.07) 0 40px,transparent 40px 110px);mask:linear-gradient(#000,transparent 70%)}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:22px 10px;position:relative}
+.top h1{font-size:clamp(32px,5vw,48px);letter-spacing:-.02em}
+.top p{margin:2px 0 0;color:#bfe6f2;font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .ghost{color:#fff;border-color:rgba(255,255,255,.35)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:4px 20px;padding-block:12px 6px;position:relative}
+.stats b{display:block;font-size:clamp(26px,3.6vw,36px);font-weight:600;line-height:1.1}
+.stats span{color:#bfe6f2;font-size:14px}
+/* depth chart: dives hang from the waterline */
+.chart{position:relative;height:clamp(170px,30vh,260px);margin-top:14px}
+.wl{position:absolute;left:0;right:0;top:0;border-top:2px dashed rgba(255,255,255,.55)}
+.wl span{position:absolute;right:0;top:4px;font-size:13px;color:#bfe6f2}
+.bars{position:absolute;inset:0;display:flex;gap:4px;align-items:flex-start;overflow-x:auto;scrollbar-width:thin}
+.bar{flex:1 0 18px;max-width:56px;border:0;padding:0;min-height:0;border-radius:0 0 10px 10px;background:linear-gradient(180deg,#3cc8d8,#7fe0ea);position:relative}
+.bar.deep{background:linear-gradient(180deg,#3cc8d8,var(--coral))}
+.bar:hover,.bar:focus-visible{filter:brightness(1.15)}
+.bar i{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-style:normal;font-size:13px;color:#d8f1f8;white-space:nowrap}
+.scale{position:absolute;left:0;bottom:24px;font-size:13px;color:#bfe6f2}
+.chart .empty{position:absolute;inset:30px 0 0;display:grid;place-items:center;text-align:center;color:#d8f1f8}
+.reef{display:block;width:100%;height:46px;margin-top:-1px}
+
+/* toolbar + list */
+main{padding-block:20px 60px}
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar2 input[type=search]{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card)}
+select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.dive{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;display:grid;gap:10px;text-align:left}
+.dive:hover{border-color:var(--teal)}
+.dh{display:flex;gap:12px;align-items:flex-start}
+.no{flex:none;width:48px;height:48px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-weight:600}
+.dh h3{font-size:18px}
+.dh small{color:var(--mute);font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.nums b{display:block;font-size:20px;font-weight:600}
+.nums span{font-size:13px;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:13px;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.stars,.tags .stars{color:var(--coral);letter-spacing:2px}
+.none{text-align:center;padding:48px 16px;border:2px dashed var(--line);border-radius:20px;color:var(--mute)}
+.none h2{color:var(--ink);font-size:24px;margin-bottom:8px}
+.none .acts{justify-content:center;margin-top:16px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+
+/* dialogs */
+dialog{border:0;border-radius:20px;padding:0;width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,20,40,.4)}
+dialog::backdrop{background:rgba(3,30,52,.6)}
+.dhead{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--sea);color:#fff}
+.dhead h2{font-size:22px}
+.dhead button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.dbody{padding:18px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:600;font-size:17px;color:var(--teal);margin-bottom:8px;padding:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label input,label select,label textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);width:100%}
+textarea{min-height:88px;resize:vertical}
+.wide{grid-column:1/-1}
+.rate{display:flex;gap:2px}
+.rate input{position:absolute;opacity:0;width:1px;height:1px}
+.rate label{display:block;font-size:30px;line-height:44px;width:40px;text-align:center;color:var(--line);cursor:pointer}
+.rate label.on{color:var(--coral)}
+.rate input:focus-visible+label{outline:3px solid var(--coral);border-radius:8px}
+.foot{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;background:var(--bg);border-top:1px solid var(--line);flex-wrap:wrap}
+.err{color:var(--coralink);font-size:14px;margin-right:auto;align-self:center}
+.dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px 18px;margin:0}
+.dl div{border-bottom:1px solid var(--line);padding-bottom:6px}
+.dl dt{font-size:13px;color:var(--mute)}
+.dl dd{margin:0;font-weight:500}
+.prof{width:100%;height:200px;display:block;background:linear-gradient(#e3f6fb,#0b6c9a);border-radius:14px;margin:4px 0 6px}
+:root[data-theme=dark] .prof{background:linear-gradient(#0d4d73,#021627)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .prof{background:linear-gradient(#0d4d73,#021627)}}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.big div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.big b{display:block;font-size:24px}
+.big span{font-size:13px;color:var(--mute)}
+.txt{white-space:pre-wrap;margin:0 0 14px}
+h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:9;max-width:calc(100% - 32px)}
+#toast button{background:transparent;color:#7fe0ea;border-color:rgba(255,255,255,.3)}
+.units{display:flex;border:1px solid rgba(255,255,255,.35);border-radius:12px;overflow:hidden}
+.units button{border:0;border-radius:0;background:transparent;color:#fff}
+.units button[aria-pressed=true]{background:#fff;color:var(--sea)}
+@media(prefers-reduced-motion:no-preference){.bar,.dive{transition:filter .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="rays"></div>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>Dive log</h1><p id="sub">Every dive, from giant stride to surface.</p></div>
+      <div class="acts">
+        <div class="units" role="group" aria-label="Units">
+          <button id="uM" aria-pressed="true">Metric</button><button id="uI" aria-pressed="false">Imperial</button>
+        </div>
+        <button class="primary" id="add">+ Log a dive</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="chart" aria-label="Max depth of each dive">
+      <div class="wl"><span>Surface</span></div>
+      <div class="bars" id="bars"></div>
+      </div>
+  </div>
+  <svg class="reef" viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 46V30c60-8 90 6 150-2s80-22 140-14 70 18 130 10 90-20 150-12 60 16 120 8 100-18 160-10 80 14 140 6 120-12 210-4v34z" fill="var(--bg)"/>
+  </svg>
+</header>
+
+<main class="wrap">
+  <div class="bar2">
+    <input type="search" id="q" placeholder="Search site, location, buddy, marine life…" aria-label="Search dives">
+    <select id="sort" aria-label="Sort dives">
+      <option value="new">Newest first</option><option value="old">Oldest first</option>
+      <option value="deep">Deepest</option><option value="long">Longest bottom time</option><option value="rate">Best rated</option>
+    </select>
+    <button id="copy">Copy as CSV</button>
+    <button id="dlcsv" hidden>Download CSV</button>
+  </div>
+  <div class="list" id="list"></div>
+  <p class="note" id="where"></p>
+</main>
+
+<dialog id="form">
+  <form id="f" method="dialog" novalidate>
+    <div class="dhead"><h2 id="fTitle">Log a dive</h2><button type="button" id="fx" aria-label="Close">Close</button></div>
+    <div class="dbody" id="fields"></div>
+    <div class="foot"><span class="err" id="ferr"></span><button type="button" class="ghost" id="fc">Cancel</button><button class="primary" id="fs">Save dive</button></div>
+  </form>
+</dialog>
+
+<dialog id="view">
+  <div class="dhead"><h2 id="vTitle"></h2><button type="button" id="vx" aria-label="Close">Close</button></div>
+  <div class="dbody" id="vBody"></div>
+  <div class="foot"><button class="ghost" id="vDel">Delete</button><button id="vDup">Log similar dive</button><button class="primary" id="vEdit">Edit</button></div>
+</dialog>
+
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- units: stored metric, shown in either ---------- */
+let imp = false;
+try { imp = localStorage.getItem('divelog.units') === 'imp'; } catch (e) {}
+const U = {
+  depth: {m:'m', i:'ft', f:3.28084}, dist: {m:'m', i:'ft', f:3.28084},
+  press: {m:'bar', i:'psi', f:14.5038}, wt: {m:'kg', i:'lb', f:2.20462},
+  temp: {m:'°C', i:'°F'}, min: {m:'min', i:'min', f:1}
+};
+const unit = u => u ? (imp ? U[u].i : U[u].m) : '';
+const show = (u, v) => {
+  if (v === '' || v == null || isNaN(v)) return null;
+  if (!imp || !U[u] || u === 'min') return +v;
+  return u === 'temp' ? v * 9 / 5 + 32 : v * U[u].f;
+};
+const store = (u, v) => {
+  if (v === '' || v == null || isNaN(v)) return null;
+  v = +v;
+  if (!imp || !U[u] || u === 'min') return v;
+  return u === 'temp' ? (v - 32) * 5 / 9 : v / U[u].f;
+};
+const r1 = v => Math.round(v * 10) / 10;
+const fmt = (u, v) => { const s = show(u, v); return s == null ? '' : (u === 'press' && imp ? Math.round(s) : r1(s)) + ' ' + unit(u); };
+
+const TANKS = [['', '—'], [10, '10 L steel'], [11.1, 'AL80 (11.1 L)'], [12, '12 L steel'], [12.9, 'HP100 (12.9 L)'], [15, '15 L steel'], [18, '18 L / double']];
+
+/* ---------- form definition ---------- */
+const GROUPS = [
+  ['Dive basics', [
+    {k:'no', l:'Dive number', t:'number', req:1},
+    {k:'date', l:'Date', t:'date', req:1},
+    {k:'time', l:'Time in', t:'time'},
+    {k:'site', l:'Dive site', t:'text', req:1, wide:1},
+    {k:'location', l:'Location / country', t:'text', wide:1},
+    {k:'entry', l:'Entry', t:'sel', o:['', 'Boat', 'Shore', 'Liveaboard', 'Pier']},
+    {k:'kind', l:'Dive type', t:'sel', o:['', 'Reef', 'Wreck', 'Wall', 'Drift', 'Night', 'Cave / cavern', 'Training', 'Deep', 'Muck', 'Ice']}
+  ]],
+  ['Depth & time', [
+    {k:'maxDepth', l:'Max depth', t:'number', u:'depth', req:1},
+    {k:'avgDepth', l:'Average depth', t:'number', u:'depth'},
+    {k:'bottomTime', l:'Bottom time', t:'number', u:'min', req:1},
+    {k:'totalTime', l:'Total dive time', t:'number', u:'min'},
+    {k:'surfInt', l:'Surface interval', t:'number', u:'min'},
+    {k:'stop', l:'Safety stop', t:'sel', o:['', 'Yes – 3 min at 5 m / 15 ft', 'Yes – other', 'Deco stop', 'No']},
+    {k:'pgStart', l:'Pressure group start', t:'text'},
+    {k:'pgEnd', l:'Pressure group end', t:'text'}
+  ]],
+  ['Air & tank', [
+    {k:'gas', l:'Gas', t:'sel', o:['Air', 'Nitrox', 'Trimix']},
+    {k:'o2', l:'O₂ %', t:'number'},
+    {k:'tank', l:'Tank', t:'tank'},
+    {k:'pStart', l:'Start pressure', t:'number', u:'press'},
+    {k:'pEnd', l:'End pressure', t:'number', u:'press'}
+  ]],
+  ['Conditions', [
+    {k:'waterTemp', l:'Water temp', t:'number', u:'temp'},
+    {k:'airTemp', l:'Air temp', t:'number', u:'temp'},
+    {k:'vis', l:'Visibility', t:'number', u:'dist'},
+    {k:'current', l:'Current', t:'sel', o:['', 'None', 'Light', 'Moderate', 'Strong']},
+    {k:'surface', l:'Surface', t:'sel', o:['', 'Calm', 'Small waves', 'Choppy', 'Rough']},
+    {k:'weather', l:'Weather', t:'sel', o:['', 'Sunny', 'Partly cloudy', 'Overcast', 'Rain', 'Windy', 'Night']},
+    {k:'water', l:'Water', t:'sel', o:['', 'Salt', 'Fresh', 'Brackish']}
+  ]],
+  ['Gear', [
+    {k:'suit', l:'Exposure suit', t:'sel', o:['', 'Skin / rash guard', '3 mm wetsuit', '5 mm wetsuit', '7 mm wetsuit', 'Semi-dry', 'Drysuit']},
+    {k:'weight', l:'Weight', t:'number', u:'wt'},
+    {k:'computer', l:'Computer / gear notes', t:'text', wide:1}
+  ]],
+  ['People & notes', [
+    {k:'buddy', l:'Buddy', t:'text'},
+    {k:'center', l:'Dive center / boat', t:'text'},
+    {k:'life', l:'Marine life seen', t:'text', wide:1},
+    {k:'notes', l:'Notes', t:'area', wide:1},
+    {k:'rating', l:'Rating', t:'rate', wide:1},
+    {k:'verify', l:'Verified by (instructor / buddy)', t:'text', wide:1}
+  ]]
+];
+const FIELDS = GROUPS.flatMap(g => g[1]);
+
+/* ---------- data layer: claude db when available, else this browser ---------- */
+let dives = [], mode = 'loading', db = null, uid = null;
+const LK = 'divelog.dives.v1';
+const readLocal = () => { try { return JSON.parse(localStorage.getItem(LK) || '[]'); } catch (e) { return []; } };
+const writeLocal = () => { try { localStorage.setItem(LK, JSON.stringify(dives)); } catch (e) {} };
+const coll = () => 'data/users/' + uid;
+
+async function put(d) {
+  const i = dives.findIndex(x => x.id === d.id);
+  if (i < 0) dives.push(d); else dives[i] = d;
+  render();
+  if (mode === 'db') { try { await db.doc(coll() + '/' + d.id).set(d); } catch (e) { toast('Could not save to your logbook — check your connection'); } }
+  else writeLocal();
+}
+async function del(id) {
+  dives = dives.filter(x => x.id !== id);
+  render();
+  if (mode === 'db') { try { await db.doc(coll() + '/' + id).delete(); } catch (e) { toast('Could not delete — check your connection'); } }
+  else writeLocal();
+}
+
+function useLocal() { if (mode !== 'loading') return; mode = 'local'; dives = readLocal(); render(); }
+
+function boot() {
+if (!window.claude?.use) useLocal();
+else {
+  const t = setTimeout(useLocal, 10000);
+  (async () => {
+    try {
+      const [d, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!d || !user) { clearTimeout(t); useLocal(); return; }
+      uid = await user.id();
+      db = d;
+      db.collection(coll()).onSnapshot(snap => {
+        clearTimeout(t);
+        mode = 'db';
+        dives = snap.docs.map(s => ({...s.data()}));
+        render();
+      }, () => { clearTimeout(t); useLocal(); });
+    } catch (e) { clearTimeout(t); useLocal(); }
+  })();
+}
+}
+
+/* ---------- derived ---------- */
+const nextNo = () => dives.reduce((m, d) => Math.max(m, +d.no || 0), 0) + 1;
+const hm = m => { m = Math.round(m || 0); const h = Math.floor(m / 60); return h ? h + 'h ' + (m % 60) + 'm' : m + ' min'; };
+const dstr = s => s ? new Date(s + 'T12:00').toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}) : '';
+function sac(d) { // surface air consumption, litres per minute
+  const used = d.pStart - d.pEnd, depth = d.avgDepth || (d.maxDepth ? d.maxDepth * .6 : 0), t = d.bottomTime;
+  if (!(used > 0 && d.tank && depth && t)) return null;
+  return used * d.tank / (depth / 10 + 1) / t;
+}
+const sacTxt = v => v == null ? '' : imp ? (v * 0.0353147).toFixed(2) + ' cu ft/min' : r1(v) + ' L/min';
+
+/* ---------- render ---------- */
+function render() {
+  const n = dives.length, sum = k => dives.reduce((a, d) => a + (+d[k] || 0), 0);
+  const deepest = dives.reduce((m, d) => Math.max(m, +d.maxDepth || 0), 0);
+  const longest = dives.reduce((m, d) => Math.max(m, +d.bottomTime || 0), 0);
+  const temps = dives.filter(d => d.waterTemp != null && d.waterTemp !== '');
+  $('#stats').innerHTML = [
+    [n, n === 1 ? 'dive logged' : 'dives logged'],
+    [hm(sum('bottomTime')), 'total bottom time'],
+    [deepest ? fmt('depth', deepest) : '—', 'deepest dive'],
+    [longest ? longest + ' min' : '—', 'longest dive'],
+    [temps.length ? fmt('temp', Math.min(...temps.map(d => +d.waterTemp))) : '—', 'coldest water']
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  $('#sub').textContent = n ? `Last dive ${dstr([...dives].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0].date)}` : 'Every dive, from giant stride to surface.';
+
+  // depth chart, oldest to newest
+  const chron = [...dives].sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) || a.no - b.no);
+  const maxD = Math.max(deepest, 10);
+  $('#bars').innerHTML = n ? chron.map(d => `<button class="bar${d.maxDepth >= 30 ? ' deep' : ''}" data-id="${esc(d.id)}" style="height:${Math.max(4, d.maxDepth / maxD * 84)}%" title="#${esc(d.no)} ${esc(d.site)} · ${esc(fmt('depth', d.maxDepth))}" aria-label="Dive ${esc(d.no)}, ${esc(d.site)}, ${esc(fmt('depth', d.maxDepth))}"><i>${n <= 24 || d === chron[chron.length - 1] ? esc(fmt('depth', d.maxDepth).replace(' ', '')) : ''}</i></button>`).join('')
+    : `<div class="empty"><div>${mode === 'loading' ? 'Opening your logbook…' : 'Your dives will hang here, each one as deep as you went.'}</div></div>`;
+  const bars = $('#bars'); if (n) bars.scrollLeft = bars.scrollWidth;
+
+  // list
+  const q = $('#q').value.trim().toLowerCase();
+  const sorts = {
+    new: (a, b) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')) || b.no - a.no,
+    old: (a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) || a.no - b.no,
+    deep: (a, b) => (b.maxDepth || 0) - (a.maxDepth || 0),
+    long: (a, b) => (b.bottomTime || 0) - (a.bottomTime || 0),
+    rate: (a, b) => (b.rating || 0) - (a.rating || 0)
+  };
+  const list = dives.filter(d => !q || ['site', 'location', 'buddy', 'life', 'notes', 'center', 'kind', 'no'].some(k => String(d[k] ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
+  if (mode === 'loading') $('#list').innerHTML = '';
+  else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Log your first dive: site, depth, bottom time, air and conditions. Only the starred basics are required.</p><div class="acts"><button class="primary" id="add2">+ Log your first dive</button><button id="ex">Add 3 example dives</button></div></div>`;
+  else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
+  else $('#list').innerHTML = list.map(d => `
+    <article class="dive" tabindex="0" data-id="${esc(d.id)}" aria-label="Dive ${esc(d.no)} at ${esc(d.site)}">
+      <div class="dh"><div class="no">${esc(d.no)}</div><div><h3>${esc(d.site)}</h3><small>${esc(dstr(d.date))}${d.location ? ' · ' + esc(d.location) : ''}</small></div></div>
+      <div class="nums">
+        <div><b>${esc(fmt('depth', d.maxDepth))}</b><span>max depth</span></div>
+        <div><b>${esc(d.bottomTime ?? '—')} min</b><span>bottom time</span></div>
+        <div><b>${d.waterTemp != null && d.waterTemp !== '' ? esc(fmt('temp', d.waterTemp)) : '—'}</b><span>water</span></div>
+      </div>
+      <div class="tags">${[d.kind, d.entry, d.gas === 'Air' ? '' : d.gas + (d.o2 ? ' ' + d.o2 + '%' : ''), d.vis ? 'vis ' + fmt('dist', d.vis) : '', d.buddy ? 'with ' + d.buddy : ''].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('')}${d.rating ? `<span class="stars" aria-label="${d.rating} of 5">${'★'.repeat(d.rating)}</span>` : ''}</div>
+    </article>`).join('');
+  $('#where').textContent = mode === 'db' ? 'Saved to your logbook in your Claude account. Only you can see your dives.' : mode === 'local' ? 'Saved in this browser on this device. Use Copy as CSV to keep a backup.' : '';
+}
+
+/* ---------- form ---------- */
+let editing = null;
+function buildForm(d) {
+  $('#fields').innerHTML = GROUPS.map(([g, fs]) => `<fieldset><legend>${g}</legend><div class="grid">${fs.map(f => {
+    const id = 'f_' + f.k, lab = f.l + (f.u ? ` (${unit(f.u)})` : '') + (f.req ? ' *' : '');
+    let v = d[f.k];
+    if (f.u && v != null && v !== '') v = f.u === 'press' && imp ? Math.round(show(f.u, v)) : r1(show(f.u, v));
+    v = v ?? '';
+    const cls = f.wide ? ' class="wide"' : '';
+    if (f.t === 'sel') return `<label${cls}>${lab}<select id="${id}">${f.o.map(o => `<option${o === v ? ' selected' : ''} value="${esc(o)}">${esc(o || '—')}</option>`).join('')}</select></label>`;
+    if (f.t === 'tank') return `<label${cls}>${lab}<select id="${id}">${TANKS.map(([val, t]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    if (f.t === 'area') return `<label${cls}>${lab}<textarea id="${id}">${esc(v)}</textarea></label>`;
+    if (f.t === 'rate') return `<div${cls}><span style="font-size:14px;color:var(--mute)">${lab}</span><div class="rate" id="${id}">${[1, 2, 3, 4, 5].map(i => `<input type="radio" name="rating" id="r${i}" value="${i}"${+v === i ? ' checked' : ''}><label for="r${i}" aria-label="${i} star${i > 1 ? 's' : ''}">★</label>`).join('')}</div></div>`;
+    const extra = f.t === 'number' ? ` inputmode="decimal" step="any" min="0"` : '';
+    return `<label${cls}>${lab}<input id="${id}" type="${f.t}" value="${esc(v)}"${extra}></label>`;
+  }).join('')}</div></fieldset>`).join('');
+  paintStars();
+}
+function paintStars() {
+  const c = +($('#fields input[name=rating]:checked')?.value || 0);
+  document.querySelectorAll('.rate label').forEach((l, i) => l.classList.toggle('on', i < c));
+}
+function today() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
+function openForm(d, title) {
+  editing = d;
+  $('#fTitle').textContent = title;
+  $('#ferr').textContent = '';
+  buildForm(d);
+  $('#form').showModal();
+  $('#form .dbody').scrollTop = 0;
+  $('#form').scrollTop = 0;
+}
+const blank = () => ({no: nextNo(), date: today(), gas: 'Air'});
+function newDive() { openForm(blank(), 'Log a dive'); }
+function similar(d) {
+  const keep = ['location', 'entry', 'kind', 'gas', 'o2', 'tank', 'suit', 'weight', 'computer', 'buddy', 'center', 'water', 'weather', 'surface'];
+  const n = blank(); keep.forEach(k => { if (d[k] != null) n[k] = d[k]; });
+  if (d.date === today()) n.site = d.site;
+  openForm(n, 'Log a dive');
+}
+
+$('#f').addEventListener('change', e => { if (e.target.name === 'rating') paintStars(); });
+$('#f').addEventListener('submit', e => {
+  e.preventDefault();
+  const d = {...editing};
+  for (const f of FIELDS) {
+    if (f.t === 'rate') { d.rating = +($('#fields input[name=rating]:checked')?.value || 0) || null; continue; }
+    const raw = $('#f_' + f.k).value.trim();
+    if (f.t === 'number') d[f.k] = raw === '' ? null : (f.u ? r1(store(f.u, raw) * 100) / 100 : +raw);
+    else if (f.t === 'tank') d[f.k] = raw === '' ? null : +raw;
+    else d[f.k] = raw;
+  }
+  const miss = FIELDS.filter(f => f.req && (d[f.k] == null || d[f.k] === '')).map(f => f.l.toLowerCase());
+  if (miss.length) { $('#ferr').textContent = 'Please add ' + miss.join(', ') + '.'; return; }
+  if (d.pStart != null && d.pEnd != null && d.pEnd > d.pStart) { $('#ferr').textContent = 'End pressure is higher than start pressure.'; return; }
+  if (d.avgDepth != null && d.avgDepth > d.maxDepth) { $('#ferr').textContent = 'Average depth is deeper than max depth.'; return; }
+  const now = new Date().toISOString();
+  if (!d.id) { d.id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); d.created = now; }
+  d.updated = now;
+  put(d);
+  $('#form').close();
+  toast(editing.id ? 'Dive updated' : `Dive #${d.no} logged`);
+});
+$('#fc').onclick = $('#fx').onclick = () => $('#form').close();
+
+/* ---------- detail view ---------- */
+let viewing = null;
+function openView(id) {
+  const d = dives.find(x => x.id === id); if (!d) return;
+  viewing = d;
+  $('#vTitle').textContent = `#${d.no} · ${d.site}`;
+  const s = sac(d);
+  const big = [
+    [fmt('depth', d.maxDepth), 'max depth'], [d.bottomTime != null ? d.bottomTime + ' min' : '', 'bottom time'],
+    [d.avgDepth ? fmt('depth', d.avgDepth) : '', 'average depth'],
+    [d.pStart != null && d.pEnd != null ? fmt('press', d.pStart - d.pEnd) : '', 'gas used'], [s ? sacTxt(s) : '', 'air use (SAC)']
+  ].filter(x => x[0]);
+  const rows = FIELDS.filter(f => !['site', 'notes', 'life', 'rating', 'maxDepth', 'bottomTime', 'avgDepth', 'no'].includes(f.k)).map(f => {
+    let v = d[f.k]; if (v == null || v === '') return '';
+    if (f.u && f.u !== 'min') v = fmt(f.u, v); else if (f.u === 'min') v = v + ' min';
+    else if (f.k === 'date') v = dstr(v); else if (f.k === 'o2') v = v + '%';
+    else if (f.k === 'tank') v = (TANKS.find(t => t[0] == v) || [0, v + ' L'])[1];
+    return `<div><dt>${esc(f.l)}</dt><dd>${esc(v)}</dd></div>`;
+  }).join('');
+  $('#vBody').innerHTML = `
+    <div class="big">${big.map(([b, l]) => `<div><b>${esc(b)}</b><span>${l}</span></div>`).join('')}</div>
+    <svg class="prof" id="prof" role="img" aria-label="Approximate dive profile"></svg>
+    <p class="note" style="margin:0 0 14px">Approximate profile built from max depth, bottom time and safety stop.${s ? ' SAC uses average depth' + (d.avgDepth ? '' : ' (estimated as 60% of max)') + '.' : ''}</p>
+    ${d.rating ? `<p class="stars" style="font-size:22px;margin:0 0 10px" aria-label="${d.rating} of 5 stars">${'★'.repeat(d.rating)}<span style="color:var(--line)">${'★'.repeat(5 - d.rating)}</span></p>` : ''}
+    ${d.life ? `<h4>Marine life</h4><p class="txt">${esc(d.life)}</p>` : ''}
+    ${d.notes ? `<h4>Notes</h4><p class="txt">${esc(d.notes)}</p>` : ''}
+    <h4>Details</h4><dl class="dl">${rows}</dl>`;
+  $('#view').showModal();
+  drawProfile(d);
+}
+function drawProfile(d) {
+  const svg = $('#prof'), W = svg.clientWidth || 600, H = 200, pad = {l: 44, r: 14, t: 16, b: 26};
+  const md = +d.maxDepth || 0, bt = +d.bottomTime || 0; if (!md || !bt) { svg.remove(); return; }
+  const stop = d.stop && d.stop.startsWith('Yes') && md > 5, desc = Math.min(md / 18, bt * .3);
+  const asc1 = (md - (stop ? 5 : 0)) / 9, total = Math.max(+d.totalTime || 0, bt + asc1 + (stop ? 3 + .5 : 0));
+  const pts = [[0, 0], [desc, md], [bt, md]];
+  if (stop) pts.push([bt + asc1, 5], [bt + asc1 + 3, 5], [total, 0]); else pts.push([total, 0]);
+  const X = t => pad.l + t / total * (W - pad.l - pad.r), Y = z => pad.t + z / md * (H - pad.t - pad.b);
+  const line = pts.map(([t, z], i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(z).toFixed(1)).join(' ');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `
+    <path d="${line} L${X(total)} ${Y(0)} Z" fill="rgba(255,255,255,.18)"/>
+    <path d="${line}" fill="none" stroke="#ff6b4a" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="${pad.l}" x2="${W - pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#fff" stroke-dasharray="4 4" opacity=".7"/>
+    <text x="${pad.l - 6}" y="${Y(0) + 4}" text-anchor="end" font-size="12" fill="currentColor">0</text>
+    <text x="${pad.l - 6}" y="${Y(md) + 4}" text-anchor="end" font-size="12" fill="#fff">${esc(fmt('depth', md).replace(' ', ''))}</text>
+    <text x="${X(bt / 2 + desc / 2)}" y="${Y(md) - 8}" text-anchor="middle" font-size="13" fill="#fff">${esc(bt)} min bottom time</text>
+    ${stop ? `<text x="${X(bt + asc1 + 1.5)}" y="${Y(5) - 8}" text-anchor="middle" font-size="12" fill="#fff">stop</text>` : ''}
+    <text x="${W - pad.r}" y="${H - 6}" text-anchor="end" font-size="12" fill="#fff">${Math.round(total)} min</text>`;
+}
+$('#vx').onclick = () => $('#view').close();
+$('#vEdit').onclick = () => { const d = viewing; $('#view').close(); openForm(d, `Edit dive #${d.no}`); };
+$('#vDup').onclick = () => { const d = viewing; $('#view').close(); similar(d); };
+$('#vDel').onclick = () => {
+  const d = viewing; $('#view').close(); del(d.id);
+  toast(`Dive #${d.no} deleted`, () => put(d));
+};
+
+/* ---------- toast with undo ---------- */
+let tt, undoFn;
+function toast(msg, undo) {
+  $('#tMsg').textContent = msg; undoFn = undo;
+  $('#tUndo').style.display = undo ? '' : 'none';
+  $('#toast').style.display = 'flex';
+  clearTimeout(tt); tt = setTimeout(() => $('#toast').style.display = 'none', undo ? 7000 : 3000);
+}
+$('#tUndo').onclick = () => { undoFn?.(); undoFn = null; $('#toast').style.display = 'none'; };
+
+/* ---------- export ---------- */
+function csv() {
+  const head = FIELDS.map(f => f.l + (f.u && f.u !== 'min' ? ` (${unit(f.u)})` : ''));
+  const rows = [...dives].sort((a, b) => a.no - b.no).map(d => FIELDS.map(f => {
+    let v = d[f.k]; if (f.u && f.u !== 'min' && v != null && v !== '') v = r1(show(f.u, v));
+    return '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  }).join(','));
+  return [head.map(h => '"' + h + '"').join(','), ...rows].join('\n');
+}
+$('#copy').onclick = async () => {
+  if (!dives.length) return toast('No dives to copy yet');
+  try { await navigator.clipboard.writeText(csv()); toast(`Copied ${dives.length} dives — paste into a spreadsheet`); }
+  catch (e) { toast('Copy was blocked by the browser'); }
+};
+if (!window.claude) {
+  $('#dlcsv').hidden = false;
+  $('#dlcsv').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv()], {type: 'text/csv'}));
+    a.download = 'dive-log.csv'; a.click();
+  };
+}
+
+/* ---------- examples (marked as such in their notes) ---------- */
+function examples() {
+  const base = dives.length ? nextNo() : 1, t = new Date();
+  const ago = n => { const x = new Date(t); x.setDate(x.getDate() - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const ex = [
+    {site: 'Coral Garden', location: 'Example reef', date: ago(40), time: '09:10', entry: 'Boat', kind: 'Reef', maxDepth: 14, avgDepth: 9, bottomTime: 52, totalTime: 56, stop: 'Yes – 3 min at 5 m / 15 ft', gas: 'Air', tank: 11.1, pStart: 200, pEnd: 70, waterTemp: 27, airTemp: 30, vis: 20, current: 'Light', surface: 'Calm', weather: 'Sunny', water: 'Salt', suit: '3 mm wetsuit', weight: 4, buddy: 'Sam', life: 'Green turtle, parrotfish, moray eel', rating: 4},
+    {site: 'The Wall', location: 'Example reef', date: ago(40), time: '11:45', entry: 'Boat', kind: 'Wall', maxDepth: 28, avgDepth: 17, bottomTime: 38, totalTime: 45, surfInt: 95, stop: 'Yes – 3 min at 5 m / 15 ft', gas: 'Nitrox', o2: 32, tank: 11.1, pStart: 200, pEnd: 60, waterTemp: 26, vis: 25, current: 'Moderate', water: 'Salt', suit: '3 mm wetsuit', weight: 4, buddy: 'Sam', life: 'Reef sharks, barracuda school', rating: 5},
+    {site: 'Old Pier', location: 'Example harbour', date: ago(12), time: '19:30', entry: 'Shore', kind: 'Night', maxDepth: 9, avgDepth: 6, bottomTime: 47, totalTime: 50, stop: 'Yes – 3 min at 5 m / 15 ft', gas: 'Air', tank: 12, pStart: 210, pEnd: 90, waterTemp: 22, vis: 8, current: 'None', water: 'Salt', suit: '5 mm wetsuit', weight: 6, buddy: 'Alex', life: 'Octopus, cuttlefish, sleeping wrasse', rating: 4}
+  ];
+  ex.forEach((d, i) => put({...d, no: base + i, id: 'ex' + Date.now().toString(36) + i, notes: 'Example dive — edit or delete it.', created: new Date().toISOString(), updated: new Date().toISOString()}));
+}
+
+/* ---------- events ---------- */
+$('#add').onclick = newDive;
+$('#q').oninput = render;
+$('#sort').onchange = render;
+document.addEventListener('click', e => {
+  if (e.target.id === 'add2') newDive();
+  if (e.target.id === 'ex') examples();
+  const c = e.target.closest('.dive,.bar'); if (c) openView(c.dataset.id);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('dive')) { e.preventDefault(); openView(e.target.dataset.id); }
+});
+function setUnits(i) {
+  imp = i;
+  try { localStorage.setItem('divelog.units', i ? 'imp' : 'met'); } catch (e) {}
+  $('#uM').setAttribute('aria-pressed', !i); $('#uI').setAttribute('aria-pressed', i);
+  render();
+}
+$('#uM').onclick = () => setUnits(false);
+$('#uI').onclick = () => setUnits(true);
+setUnits(imp);
+boot();
+}
+</script>
+</body>
+</html>
