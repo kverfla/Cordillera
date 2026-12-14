@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dive log">
 <script>
+// the app's files sit beside this page, so its address must end in "/" (".../dive-log/", not ".../dive-log")
+if (!window.claude && window.self === window.top && !/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
 // home-screen install files live beside this page on the website copy; skip them inside Claude
 if (!window.claude && window.self === window.top) document.write('<script src="firebase-config.js"><\/script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">');
 </script>
