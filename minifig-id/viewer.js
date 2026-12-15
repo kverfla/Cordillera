@@ -1,6 +1,8 @@
 // The large picture of a search result: opens when a result's picture is
 // tapped. Shows the biggest picture available, other views of a part, the
 // user's own photo for comparison, and steps through the neighbouring results.
+// Opening, the picture grows out of the result's thumbnail into the window (and
+// shrinks back into it on closing) while the page behind fades.
 import { largerImages, catalogLinks } from "./sources.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -9,14 +11,19 @@ const img = $("#vImg");
 const panels = $("#vPanels");
 let current = null; // the result's element (.match or .saved-item)
 let token = 0; // ignores pictures that finish loading after moving on
+let busy = false; // an opening or closing animation is running
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
 
 /** Remember what a result element shows, so the viewer can open it and its neighbours. */
 export function attach(node, candidate, { photo = null, button } = {}) {
-  node._viewer = { candidate, photo };
+  node._viewer = { candidate, photo, button };
   button.addEventListener("click", () => open(node));
 }
 
-export function open(node) {
+export function open(node, { dir = 0 } = {}) {
+  if (busy) return;
+  const opening = !dlg.open;
   current = node;
   panels.classList.remove("solo");
   const { candidate: c, photo } = node._viewer;
@@ -53,7 +60,94 @@ export function open(node) {
   $("#vPrev").disabled = i <= 0;
   $("#vNext").disabled = i < 0 || i >= sibs.length - 1;
   $("#vCount").textContent = sibs.length > 1 ? `${i + 1} of ${sibs.length}` : "";
-  if (!dlg.open) dlg.showModal();
+  if (opening) zoomIn(node);
+  else if (dir && !calm()) img.animate([{ opacity: 0, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: EASE });
+}
+
+// ---------- zoom animations ----------
+
+/** Where an <img> with object-fit: contain actually draws its picture. */
+function drawnRect(el) {
+  const r = el.getBoundingClientRect();
+  const w = el.naturalWidth;
+  const h = el.naturalHeight;
+  if (!w || !h || !r.width || !r.height) return r;
+  const k = Math.min(r.width / w, r.height / h);
+  return { left: r.left + (r.width - w * k) / 2, top: r.top + (r.height - h * k) / 2, width: w * k, height: h * k };
+}
+
+const onScreen = (r) => r.width > 0 && r.top + r.height > 0 && r.left + r.width > 0 && r.top < innerHeight && r.left < innerWidth;
+
+/** A copy of a picture, fixed over the page, that flies between two places. */
+function fly(src, from, to, { duration = 380, reverse = false } = {}) {
+  const clone = document.createElement("img");
+  clone.className = "vfly";
+  clone.alt = "";
+  clone.referrerPolicy = "no-referrer";
+  clone.src = src;
+  Object.assign(clone.style, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px` });
+  dlg.append(clone);
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const away = `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`;
+  const frames = [{ transform: away, borderRadius: "10px" }, { transform: "none", borderRadius: "0" }];
+  const anim = clone.animate(reverse ? frames.reverse() : frames, { duration, easing: EASE, fill: "forwards" });
+  return { clone, done: anim.finished.catch(() => {}) };
+}
+
+function thumbOf(node) {
+  return node?._viewer?.button?.querySelector("img") || null;
+}
+
+async function zoomIn(node) {
+  const thumb = thumbOf(node);
+  const from = thumb && thumb.complete && thumb.naturalWidth ? thumb.getBoundingClientRect() : null;
+  dlg.classList.add("intro");
+  dlg.showModal();
+  if (calm() || !from || !onScreen(from)) {
+    dlg.classList.remove("intro");
+    return;
+  }
+  busy = true;
+  try {
+    await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 250))]);
+    const to = drawnRect(img);
+    const { clone, done } = fly(thumb.currentSrc || thumb.src, drawnRect(thumb), to);
+    await done;
+    dlg.classList.remove("intro"); // the window and the real picture fade in under the copy…
+    await new Promise((r) => setTimeout(r, 180));
+    clone.remove(); // …which then steps aside
+  } finally {
+    dlg.classList.remove("intro");
+    busy = false;
+  }
+}
+
+/** Close, shrinking the picture back into the result it came from. */
+export async function close() {
+  if (!dlg.open || busy) return;
+  const node = current;
+  const thumb = thumbOf(node);
+  if (calm() || !thumb || !img.naturalWidth) return dlg.close();
+  busy = true;
+  try {
+    node.scrollIntoView({ block: "nearest" }); // after stepping, its result may be off screen
+    const target = thumb.getBoundingClientRect();
+    const from = drawnRect(img);
+    if (!onScreen(target) || !onScreen(from)) {
+      dlg.classList.add("outro");
+      await new Promise((r) => setTimeout(r, 220));
+    } else {
+      const { done } = fly(img.currentSrc || img.src, drawnRect(thumb), from, { duration: 320, reverse: true });
+      dlg.classList.add("outro");
+      await done;
+    }
+  } finally {
+    dlg.close();
+    dlg.classList.remove("outro");
+    dlg.querySelectorAll(".vfly").forEach((n) => n.remove());
+    busy = false;
+  }
 }
 
 /** Load every source, keep showing the largest that has loaded so far. */
@@ -127,14 +221,18 @@ function siblings() {
 function step(d) {
   const sibs = siblings();
   const next = sibs[sibs.indexOf(current) + d];
-  if (next) open(next);
+  if (next) open(next, { dir: d });
 }
 
 $("#vPrev").addEventListener("click", () => step(-1));
 $("#vNext").addEventListener("click", () => step(1));
-$("#vX").addEventListener("click", () => dlg.close());
+$("#vX").addEventListener("click", () => close());
 dlg.addEventListener("click", (e) => {
-  if (e.target === dlg) dlg.close(); // a tap on the backdrop
+  if (e.target === dlg) close(); // a tap on the backdrop
+});
+dlg.addEventListener("cancel", (e) => {
+  e.preventDefault(); // Escape: close with the animation
+  close();
 });
 dlg.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") step(-1);
@@ -159,6 +257,15 @@ panels.addEventListener("pointerup", (e) => {
   const panel = e.target.closest(".vpanel");
   if (!panel) return;
   const solo = !panels.classList.contains("solo");
+  // Let the tapped picture grow into the whole width (or shrink back).
+  const pic = panel.querySelector("img");
+  const before = drawnRect(pic);
   panels.classList.toggle("solo", solo);
   panels.querySelectorAll(".vpanel").forEach((p) => p.classList.toggle("focus", solo && p === panel));
+  if (calm()) return;
+  const after = drawnRect(pic);
+  if (!after.width || !before.width) return;
+  const mx = before.left + before.width / 2 - (after.left + after.width / 2);
+  const my = before.top + before.height / 2 - (after.top + after.height / 2);
+  pic.animate([{ transform: `translate(${mx}px, ${my}px) scale(${before.width / after.width})` }, { transform: "none" }], { duration: 300, easing: EASE });
 });
