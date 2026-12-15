@@ -47,9 +47,22 @@ which need developer accounts.
    candidate, its search terms run against the bundled minifig catalog (below).
    New candidates go back to Claude for a second ranking.
 
-Every result links to BrickLink, Brickset and Rebrickable. A figure with a
-BrickLink ID gets direct catalog pages; one without gets a name search. You can
-save figures to a "My figures" list, kept in the browser's localStorage.
+Photo-search look-alikes are joined by figures with similar names from the
+built-in catalog, so each figure gets a shortlist. The best 5 show first, and
+"Show more" lists the rest. Tap **This is it** on the right one to add it to **My
+collection** (kept in this browser). Results already in your collection carry a
+green "In your collection" flag, in photo results and name search alike.
+Confidence is coloured green from 90%, orange from 75 to 89% and red below 75%.
+
+**Several figures in one photo:** tap "Mark figures" and drag a box around each
+figure, or, with a Claude key, "Find figures automatically". Each box is cropped
+from the full-resolution photo and identified separately.
+
+**Catalog links:** a figure with a BrickLink ID (from the photo search) links
+straight to its BrickLink, Brickset and Rebrickable pages. Catalog figures have
+only Rebrickable's long names, which BrickLink and Brickset searches don't match.
+They link instead to the set the figure comes in: Brickset's "minifigs in set" page
+and BrickLink's set inventory list that set's few figures, this one among them.
 
 ## Name search
 
@@ -87,7 +100,8 @@ deployment, move the Claude call behind a small server.
 
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
-- `sources.js`: Brickognize client, catalog link builders, photo resizing
+- `sources.js`: Brickognize client, catalog link builders, photo resizing and cropping
+- `collection.js`: the user's collection and the "already identified" check
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)
 - `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
 - `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline

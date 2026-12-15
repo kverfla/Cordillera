@@ -1,9 +1,9 @@
 // Minifig ID offline support. Bump VERSION whenever the app's files change.
-const VERSION = "minifig-v2";
+const VERSION = "minifig-v3";
 const IMAGES = "minifig-images-v1";
 const SHARED = "minifig-shared";
 const CORE = [
-  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js",
+  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js", "./collection.js",
   "./manifest.webmanifest", "./vendor/anthropic-sdk-1.21.0.mjs",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
 ];

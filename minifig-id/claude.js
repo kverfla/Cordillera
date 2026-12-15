@@ -112,6 +112,78 @@ export async function analyzeWithClaude(apiKey, photo, candidates, { signal } = 
   return parsed;
 }
 
+const DETECT_SCHEMA = {
+  type: "object",
+  properties: {
+    figures: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: "A few words naming or describing the figure." },
+          x0: { type: "integer" },
+          y0: { type: "integer" },
+          x1: { type: "integer" },
+          y1: { type: "integer" },
+        },
+        required: ["label", "x0", "y0", "x1", "y1"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["figures"],
+  additionalProperties: false,
+};
+
+/**
+ * Find every minifigure in a photo. Returns [{label, x0, y0, x1, y1}] in the
+ * photo's own pixels (the 1280 px photo is within the model's image limits, so
+ * Claude sees it unresized).
+ */
+export async function detectFigures(apiKey, photo, { signal } = {}) {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const response = await client.beta.messages.create(
+    {
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: DETECT_SCHEMA } },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo.base64 } },
+            {
+              type: "text",
+              text: `This photo is ${photo.width}×${photo.height} pixels. Find every LEGO minifigure in it (assembled figures, including ones lying down or partly hidden; not loose parts or brick-built figures). For each, give a tight bounding box in absolute pixel coordinates of this image: x0,y0 is the top-left corner and x1,y1 the bottom-right. Include the figure's hair or headgear and anything it holds. Order them left to right.`,
+            },
+          ],
+        },
+      ],
+    },
+    { signal },
+  );
+  if (response.stop_reason === "refusal") throw new Error("Claude declined to analyze this photo.");
+  const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Claude's answer could not be read.");
+  }
+  const clamp = (v, max) => Math.max(0, Math.min(max, Math.round(v)));
+  return (parsed.figures || [])
+    .map((f) => ({
+      label: f.label,
+      x0: clamp(Math.min(f.x0, f.x1), photo.width),
+      y0: clamp(Math.min(f.y0, f.y1), photo.height),
+      x1: clamp(Math.max(f.x0, f.x1), photo.width),
+      y1: clamp(Math.max(f.y0, f.y1), photo.height),
+    }))
+    .filter((f) => f.x1 - f.x0 >= 8 && f.y1 - f.y0 >= 8);
+}
+
 /** Turn an SDK error into a short message for the page. */
 export function describeClaudeError(err) {
   if (err instanceof Anthropic.AuthenticationError) return "Claude rejected the API key. Check it in Settings.";
