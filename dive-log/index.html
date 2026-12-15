@@ -112,6 +112,7 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 #map .dot{cursor:pointer}
 #map .dot circle{fill:var(--coral);stroke:#fff}
 #map .dot.sel circle{fill:var(--sea)}
+#map .dot.town circle{stroke-dasharray:3 2}
 #map .dot text{fill:#fff;font-weight:600;font-family:Lexend,system-ui,sans-serif;pointer-events:none}
 #map [data-site]:focus-visible{outline:none;stroke:var(--ink)}
 #mapInfo{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;align-self:start}
@@ -392,7 +393,123 @@ const COORDS = {
   'Blue Spring State Park': [28.947, -81.340], "Eagle's Nest Sink": [28.560, -82.470],
   'Vortex Spring': [30.770, -85.948], 'Morrison Springs': [30.658, -85.904], 'Jackson Blue Spring': [30.790, -85.140], "Merritt's Mill Pond": [30.780, -85.170], 'Cypress Spring': [30.658, -85.684]
 };
-const siteArea = name => (SITES.find(x => x[0].toLowerCase() === String(name || '').trim().toLowerCase()) || [])[1];
+
+/* ---------- more sites, from the owner's own dive history ---------- */
+// [name, area, lat, long, 't' when pinned at the town because the exact spot isn't known]
+const MORE = [
+  // Miami, Miami Beach, Biscayne
+  ['The Tubes (Miami)', 'Miami', 25.690, -80.095, 't'], ['Dinner Key Marina', 'Miami', 25.727, -80.232],
+  ['Sherry-Lynn (Miami)', 'Miami', 25.735, -80.090, 't'], ['Tarpon Keurkian (Miami)', 'Miami', 25.715, -80.088, 't'],
+  ['Star Reef (Miami)', 'Miami', 25.680, -80.100, 't'], ["Belcher's Barge (Miami)", 'Miami', 25.705, -80.090, 't'],
+  ['Unknown wreck (Miami)', 'Miami', 25.720, -80.090, 't'], ['South Beach (Miami Beach)', 'Miami Beach', 25.775, -80.128],
+  ['90th Street (Surfside)', 'Miami Beach / Surfside', 25.877, -80.120], ['Beach (Bay Harbor Islands)', 'Miami Beach / Surfside', 25.887, -80.119],
+  ['Lake (North Bay Village)', 'Miami', 25.846, -80.153, 't'],
+  ['Sand Spit (Biscayne NP)', AREAS.BI, 25.460, -80.120, 't'], ['Unknown reef (Biscayne NP)', AREAS.BI, 25.500, -80.110, 't'],
+  // Dania Beach, Hollywood, Fort Lauderdale
+  ['Barracuda Reef (Dania)', 'Dania Beach / Hollywood', 26.050, -80.103, 't'], ['Erojacks Reef (Dania)', 'Dania Beach / Hollywood', 26.060, -80.100, 't'],
+  ['Hammerhead Reef (Dania)', 'Dania Beach / Hollywood', 26.040, -80.100, 't'], ['John U. Lloyd Beach (Dania)', 'Dania Beach / Hollywood', 26.080, -80.108],
+  ['Dania Beach / Seafair', 'Dania Beach / Hollywood', 26.052, -80.112], ['Cody Street (Hollywood)', 'Dania Beach / Hollywood', 26.030, -80.113, 't'],
+  ['Green Street (Hollywood)', 'Dania Beach / Hollywood', 26.022, -80.114, 't'], ['Johnson Street (Hollywood)', 'Dania Beach / Hollywood', 26.011, -80.116],
+  ['Diplomat (Hollywood)', 'Dania Beach / Hollywood', 25.995, -80.117], ['Red Grouper Reef (Hollywood)', 'Dania Beach / Hollywood', 26.005, -80.100, 't'],
+  ['Lake (Davie)', 'Davie / Cooper City', 26.063, -80.233, 't'], ['Lake (Cooper City)', 'Davie / Cooper City', 26.057, -80.272, 't'],
+  ['Commercial Blvd (Lauderdale-by-the-Sea)', AREAS.BR, 26.189, -80.094], ['Spotfin Reef (Fort Lauderdale)', AREAS.BR, 26.150, -80.080, 't'],
+  // Pompano
+  ['Jay Scutti wreck', AREAS.PO, 26.250, -80.068, 't'], ['Miller Lite wreck', AREAS.PO, 26.220, -80.070, 't'], ['Rebel wreck', AREAS.PO, 26.230, -80.070, 't'],
+  ['Edmund Fitzgerald wreck (Pompano)', AREAS.PO, 26.240, -80.068, 't'], ["Mark's Ledge (Pompano)", AREAS.PO, 26.215, -80.075, 't'],
+  ['Barge (Pompano)', AREAS.PO, 26.228, -80.077, 't'], ['Pompano Drop-off', AREAS.PO, 26.220, -80.072, 't'],
+  // Keys and Tortugas
+  ['North North Dry Rocks', AREAS.KL, 25.137, -80.290], ["Tom's Ledge (Tavernier)", AREAS.KL, 24.975, -80.430, 't'],
+  ['Reef near Fort Jefferson', AREAS.DT, 24.635, -82.865, 't'],
+  // springs and caves
+  ['Ginnie Springs', AREAS.HS, 29.836, -82.700], ['Ichetucknee Springs', AREAS.FW, 29.984, -82.762],
+  ['Cow Spring', AREAS.LU, 30.110, -83.090, 't'], ['Peacock Springs – Peacock II', AREAS.LU, 30.124, -83.134], ['Peacock Springs – Peacock III', AREAS.LU, 30.125, -83.136],
+  ['Edwards Spring', 'Live Oak / Suwannee, Florida springs', 30.390, -83.170, 't'], ['Falmouth Spring', 'Live Oak / Suwannee, Florida springs', 30.361, -83.135],
+  ['Emerald Sink', 'Leon Sinks / Tallahassee, Florida springs', 30.320, -84.290, 't'], ['Cheryl Sink', 'Leon Sinks / Tallahassee, Florida springs', 30.317, -84.285, 't'],
+  ['Cheryl to Emerald traverse', 'Leon Sinks / Tallahassee, Florida springs', 30.318, -84.288, 't'],
+  ['Mole Sewers', 'Gainesville, Florida springs', 29.700, -82.420, 't'],
+  ['Three Sisters Springs (Crystal River)', AREAS.CR, 28.888, -82.589], ["Idiot's Delight (Kings Bay)", AREAS.CR, 28.892, -82.594, 't'],
+  ['Catfish Spring (Kings Bay)', AREAS.CR, 28.886, -82.596, 't'], ['Vulture Island (Kings Bay)', AREAS.CR, 28.880, -82.600, 't'],
+  ['Weeki Wachee Spring', 'Weeki Wachee / Bayport, Florida springs', 28.517, -82.573], ['Hospital Hole', 'Weeki Wachee / Bayport, Florida springs', 28.520, -82.610, 't'],
+  ['Salt Spring (Bayport)', 'Weeki Wachee / Bayport, Florida springs', 28.545, -82.640, 't'],
+  ['Ward Sink', 'Hudson, Florida springs', 28.400, -82.600, 't'], ['Arch Sink', 'Hudson, Florida springs', 28.395, -82.605, 't'],
+  ['3 Sister Springs (Chassahowitzka)', 'Chassahowitzka, Florida springs', 28.715, -82.575, 't'], ['Crab Creek Spring', 'Chassahowitzka, Florida springs', 28.712, -82.580, 't'],
+  ["Devil's Punch Bowl (Chassahowitzka)", 'Chassahowitzka, Florida springs', 28.718, -82.578, 't'],
+  ['Silver Glen Springs', 'Ocala National Forest, Florida springs', 29.245, -81.643], ['Juniper Springs', 'Ocala National Forest, Florida springs', 29.183, -81.712],
+  ['Salt Springs (Ocala NF)', 'Ocala National Forest, Florida springs', 29.351, -81.733],
+  ['Rock Springs (Kelly Park)', 'Apopka, Florida springs', 28.756, -81.502], ['Wekiwa Springs', 'Apopka, Florida springs', 28.712, -81.460],
+  ['Apopka Blue', 'Apopka, Florida springs', 28.700, -81.500, 't'],
+  // beyond Florida
+  ['Bimini Barge', 'Bimini, Bahamas', 25.700, -79.320, 't'], ['Sapona wreck', 'Bimini, Bahamas', 25.646, -79.296], ['Turtle Rocks (Bimini)', 'Bimini, Bahamas', 25.690, -79.300, 't'],
+  ['Turtle Rocks North (Bimini)', 'Bimini, Bahamas', 25.700, -79.300, 't'], ['WWII Submarine (Bimini)', 'Bimini, Bahamas', 25.680, -79.310, 't'],
+  ['Cat Cay Wall', 'Bimini, Bahamas', 25.550, -79.290, 't'],
+  ['Tiara Reef', 'Cayman Brac, Cayman Islands', 19.690, -79.880, 't'], ['Radar Reef', 'Cayman Brac, Cayman Islands', 19.700, -79.870, 't'],
+  ['Anchor Wall', 'Cayman Brac, Cayman Islands', 19.690, -79.890, 't'], ['Snapper Reef', 'Cayman Brac, Cayman Islands', 19.700, -79.860, 't'],
+  ['Reef (Cayman Brac)', 'Cayman Brac, Cayman Islands', 19.700, -79.880, 't'],
+  ['Palominito', 'Puerto Rico', 18.333, -65.567, 't'], ['Palominito (North)', 'Puerto Rico', 18.338, -65.567, 't'],
+  ['Fuentona de Muriel', 'Soria, Spain', 41.730, -2.860, 't']
+];
+for (const [n, a, la, lo] of MORE) { SITES.push([n, a]); COORDS[n] = [la, lo]; }
+const TOWN = new Set(MORE.filter(m => m[4]).map(m => m[0]));
+
+// other spellings of known sites; a third item limits it to logs whose location matches
+const sn = v => String(v || '').toLowerCase().replace(/\/\s*ean\b/g, '').replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const ALIASES = [
+  ['molasses', 'Molasses Reef'], ['dry rocks', 'Key Largo Dry Rocks (Christ of the Abyss)', /largo/], ['the elbow', 'Elbow Reef'], ['elbow', 'Elbow Reef'],
+  ['looe key', 'Looe Key Reef'], ['delray wreck', 'Delray wreck (Inchulva)'], ['manatee spring', 'Manatee Springs'],
+  ['catfish hotel', 'Manatee Springs – Catfish Hotel'], ['catfish', 'Catfish Spring (Kings Bay)', /crystal/], ['catfish', 'Manatee Springs – Catfish Hotel', /chiefland|manatee/],
+  ['esmerald reef', 'Emerald Reef'], ['king springs', 'Kings Spring (Kings Bay)'], ['king spring', 'Kings Spring (Kings Bay)'], ['kings springs', 'Kings Spring (Kings Bay)'],
+  ['conch reef horseshoe', 'Conch Reef'], ['horse shoe conch', 'Conch Reef'], ['horseshoe conch', 'Conch Reef'],
+  ['hens and chicken', 'Hen and Chickens Reef'], ['hens and chickens', 'Hen and Chickens Reef'],
+  ['copenhagen', 'SS Copenhagen wreck'], ['copenhagen wreck', 'SS Copenhagen wreck'], ['copenhaguen', 'SS Copenhagen wreck'],
+  ['jim atria', 'Jim Atria wreck'], ['mercedes', 'Mercedes I wreck'], ['hydro', 'Hydro Atlantic wreck'], ['hydro atlantic', 'Hydro Atlantic wreck'],
+  ['duane', 'USCGC Duane wreck'], ['benwood', 'Benwood wreck'], ['biscayne wreck', 'Biscayne wreck'], ['fowey rocks', 'Fowey Rocks'],
+  ['ginnie cavern', 'Ginnie Springs – Ballroom'], ['ginnie ballroom', 'Ginnie Springs – Ballroom'], ['ginnie spring', 'Ginnie Springs'],
+  ['devils eye', "Ginnie Springs – Devil's Eye / Devil's Ear"], ['devils ear', "Ginnie Springs – Devil's Eye / Devil's Ear"],
+  ['little devil', 'Ginnie Springs – Little Devil'], ['little devils', 'Ginnie Springs – Little Devil'],
+  ['springs', 'Ichetucknee Springs', /ichet/], ['ichetucknee', 'Ichetucknee Springs'],
+  ['blue springs', 'Blue Spring State Park', /orange city/], ['blue spring', 'Blue Spring State Park', /orange city/],
+  ['blue springs', 'Madison Blue Spring', /madison/], ['blue spring', 'Madison Blue Spring', /madison/],
+  ['teldford springs', 'Telford Spring'], ['telford springs', 'Telford Spring'], ['royal springs', 'Royal Spring'],
+  ['cow springs', 'Cow Spring'], ['orange grove', 'Orange Grove Sink'], ['olsen', 'Olsen Sink'],
+  ['peacock', 'Peacock Springs – Peacock I'], ['peacock springs', 'Peacock Springs – Peacock I'], ['peacock 1', 'Peacock Springs – Peacock I'],
+  ['peacock 2', 'Peacock Springs – Peacock II'], ['peacock 3', 'Peacock Springs – Peacock III'], ['little river', 'Little River Spring'],
+  ['eagles nest', "Eagle's Nest Sink"], ['rainbow river', 'Rainbow River drift dive'],
+  ['3 sisters', 'Three Sisters Springs (Crystal River)', /crystal/], ['3 sister springs', '3 Sister Springs (Chassahowitzka)', /chas/],
+  ['salt springs', 'Salt Spring (Bayport)', /bayport/], ['salt springs', 'Salt Springs (Ocala NF)', /ocala/],
+  ['weekie wachee', 'Weeki Wachee Spring'], ['weeki wachee', 'Weeki Wachee Spring'],
+  ['silver glenn', 'Silver Glen Springs'], ['silver glen', 'Silver Glen Springs'], ['silver glen spring', 'Silver Glen Springs'],
+  ['rock springs', 'Rock Springs (Kelly Park)'], ['wekiwa', 'Wekiwa Springs'], ['juniper spring', 'Juniper Springs'],
+  ['mole sewers cave', 'Mole Sewers'], ['esmerald sink', 'Emerald Sink'], ['cheryl to esmerald', 'Cheryl to Emerald traverse'],
+  ['crab creek springs', 'Crab Creek Spring'], ['devils punch bowl', "Devil's Punch Bowl (Chassahowitzka)"], ['idiots delight', "Idiot's Delight (Kings Bay)"],
+  ['vulture island', 'Vulture Island (Kings Bay)'], ['john loyd south beach', 'John U. Lloyd Beach (Dania)'], ['john loyd south', 'John U. Lloyd Beach (Dania)'],
+  ['john lloyd', 'John U. Lloyd Beach (Dania)'], ['dania beach seafair', 'Dania Beach / Seafair'],
+  ['green street', 'Green Street (Hollywood)'], ['greene street', 'Green Street (Hollywood)'], ['johnson street', 'Johnson Street (Hollywood)'],
+  ['cody street', 'Cody Street (Hollywood)'], ['diplomat', 'Diplomat (Hollywood)'], ['commercial blvd', 'Commercial Blvd (Lauderdale-by-the-Sea)'],
+  ['jay scutti', 'Jay Scutti wreck'], ['jay scutty', 'Jay Scutti wreck'], ['miller lite', 'Miller Lite wreck'], ['erojacks', 'Erojacks Reef (Dania)'],
+  ['pompano drop off', 'Pompano Drop-off'], ['barge', 'Barge (Pompano)', /pompano/], ['rebel', 'Rebel wreck'],
+  ['edmund fitzgerald', 'Edmund Fitzgerald wreck (Pompano)'], ['marks ledge', "Mark's Ledge (Pompano)"],
+  ['reef', 'Reef near Fort Jefferson', /jefferson|tortugas/], ['reef', 'Reef (Cayman Brac)', /cayman/],
+  ['unknown reef', 'Unknown reef (Biscayne NP)', /biscayne/], ['unknown wreck', 'Unknown wreck (Miami)', /miami/],
+  ['lake', 'Lake (Cooper City)', /cooper/], ['lake', 'Lake (Davie)', /davie/], ['lake', 'Lake (North Bay Village)', /north bay/],
+  ['beach', 'Beach (Bay Harbor Islands)', /bay harbor/], ['south beach', 'South Beach (Miami Beach)', /miami beach/], ['90th street', '90th Street (Surfside)'],
+  ['the tubes', 'The Tubes (Miami)'], ['tubes', 'The Tubes (Miami)'], ['sherry lynn', 'Sherry-Lynn (Miami)'], ['tarpon keurkian', 'Tarpon Keurkian (Miami)'],
+  ['star reef', 'Star Reef (Miami)'], ['belchers barge', "Belcher's Barge (Miami)"], ['sand spit', 'Sand Spit (Biscayne NP)'],
+  ['barracuda reef', 'Barracuda Reef (Dania)'], ['hammerhead', 'Hammerhead Reef (Dania)'], ['red grouper reef', 'Red Grouper Reef (Hollywood)'],
+  ['spotfin reef', 'Spotfin Reef (Fort Lauderdale)'], ['toms ledge', "Tom's Ledge (Tavernier)"],
+  ['sapona', 'Sapona wreck'], ['turtle rocks', 'Turtle Rocks (Bimini)'], ['turtle rocks north', 'Turtle Rocks North (Bimini)'], ['wwii submarine', 'WWII Submarine (Bimini)'],
+  ['palominito north', 'Palominito (North)']
+];
+const CANON = new Map(SITES.map(([n]) => [sn(n), n]));
+const BASE = new Map(SITES.filter(([n]) => / wreck$/i.test(n)).map(([n]) => [sn(n.replace(/ wreck$/i, '')), n])); // "Blue Fire" for "Blue Fire wreck"
+// the known site a logged name refers to, or undefined
+function resolveSite(name, loc) {
+  const k = sn(name); if (!k) return;
+  if (CANON.has(k)) return CANON.get(k);
+  const l = String(loc || '').toLowerCase();
+  const hit = ALIASES.find(([a, , re]) => a === k && re && re.test(l)) || (BASE.has(k) && [, BASE.get(k)]) || ALIASES.find(([a, , re]) => a === k && !re);
+  return hit?.[1];
+}
+const siteArea = (name, loc) => { const c = resolveSite(name, loc); return c && (SITES.find(x => x[0] === c) || [])[1]; };
 document.body.insertAdjacentHTML('beforeend', `<datalist id="sites">${SITES.map(([n, a]) => `<option value="${esc(n)}">${esc(a)}</option>`).join('')}</datalist>`);
 
 const TANKS = [['', '—'], [10, '10 L steel'], [11.1, 'AL80 (11.1 L)'], [12, '12 L steel'], [12.9, 'HP100 (12.9 L)'], [15, '15 L steel'], [18, '18 L / double']];
@@ -652,7 +769,7 @@ function render() {
     long: (a, b) => (b.bottomTime || 0) - (a.bottomTime || 0),
     rate: (a, b) => (b.rating || 0) - (a.rating || 0)
   };
-  const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
+  const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site, d.location), resolveSite(d.site, d.location), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
   if (mode === 'loading') $('#list').innerHTML = '';
   else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="impE">Import from CSV</button><button id="ex">Add 3 example dives</button></div></div>`;
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
@@ -968,6 +1085,7 @@ function buildDives(fileImp) {
       }
     });
     if (!d.site && d.location) { d.site = d.location; d.location = siteArea(d.site) || ''; }
+    if (d.site && /\/\s*ean\b/i.test(d.site)) { d.site = d.site.replace(/\s*\/\s*ean\b/i, '').trim(); d.gas = 'Nitrox'; } // "/EAN" marks a nitrox dive
     if (d.site && !d.location) d.location = siteArea(d.site) || '';
     if (d.gas == null) d.gas = d.o2 > 21 ? 'Nitrox' : 'Air';
     if (!d.date || d.maxDepth == null) { bad.push(ri + 2); return; }
@@ -1045,7 +1163,7 @@ const px = (lat, lon) => [(lon - LON0) * MC * MK, (LAT1 - lat) * MK];
 const box = (la0, la1, lo0, lo1) => { const [x0, y0] = px(la1, lo0), [x1, y1] = px(la0, lo1); return {x: x0, y: y0, w: x1 - x0, h: y1 - y0}; };
 const VIEWS = {
   mine: null,
-  all: box(24.35, 31.15, -87.75, -79.7),
+  all: box(24.35, 31.15, -87.75, -79.05),
   keys: box(24.3, 25.65, -83.0, -79.9),
   se: box(25.3, 27.1, -80.75, -79.85),
   springs: box(28.4, 30.95, -86.2, -81.1)
@@ -1056,16 +1174,19 @@ let mapView = 'mine', showAll = true, picked = null;
 try { showAll = localStorage.getItem('divelog.mapall') !== '0'; } catch (e) {}
 function gps(v) { const m = String(v || '').match(/(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i); if (!m) return null; let a = +m[1], b = +m[3]; if (/s/i.test(m[2] || '')) a = -Math.abs(a); if (/w/i.test(m[4] || '')) b = -Math.abs(b); return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null; }
 function places() {
-  const P = new Map(), off = [];
+  const P = new Map(), off = [], abroad = new Map();
   for (const d of dives) {
-    const known = Object.keys(COORDS).find(k => k.toLowerCase() === String(d.site).trim().toLowerCase());
-    const c = gps(d.gps) || (known && COORDS[known]);
+    const known = resolveSite(d.site, d.location), own = gps(d.gps);
+    const c = own || (known && COORDS[known]);
     if (!c) { off.push(d); continue; }
-    const k = (known || d.site).toLowerCase() + '|' + c.map(v => v.toFixed(2)).join(',');
-    if (!P.has(k)) P.set(k, {name: known || d.site, area: siteArea(d.site) || d.location || '', c, dives: []});
+    const name = known || d.site, area = siteArea(d.site, d.location) || d.location || '';
+    // the drawn map covers Florida and Bimini; further places are listed under it
+    if (c[0] < 24 || c[0] > 31.5 || c[1] < -88 || c[1] > -78.8) { abroad.set(area || name, (abroad.get(area || name) || 0) + 1); continue; }
+    const k = name.toLowerCase() + '|' + c.map(v => v.toFixed(2)).join(',');
+    if (!P.has(k)) P.set(k, {name, area, c, town: !own && TOWN.has(name), dives: []});
     P.get(k).dives.push(d);
   }
-  return {logged: [...P.values()], off};
+  return {logged: [...P.values()], off, abroad};
 }
 function fitMine(logged) {
   if (!logged.length) return VIEWS.all;
@@ -1076,7 +1197,7 @@ function fitMine(logged) {
 }
 function drawMap() {
   const svg = $('#map'); if (!svg || $('#mapv').hidden) return;
-  const {logged, off} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
+  const {logged, off, abroad} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
   const cw = svg.clientWidth || 600, ch = svg.clientHeight || 500, sc = Math.max(vb.w / cw, vb.h / ch);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const inView = ([x, y]) => x > vb.x - vb.w * .5 && x < vb.x + vb.w * 1.5 && y > vb.y - vb.h * .5 && y < vb.y + vb.h * 1.5;
@@ -1099,19 +1220,22 @@ function drawMap() {
     ${['Georgia', 'Alabama'].map(n => `<path class="land2" d="${LAND[n]}"/>`).join('')}
     <path class="land" d="${LAND.Florida}" vector-effect="non-scaling-stroke"/>
     ${cities.map(c => `<circle class="city" cx="${c.x}" cy="${c.y}" r="${2.5 * sc}"/>`).join('')}${clabels}
-    ${known.map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
-    ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
+    ${known.filter(k => k.y > -50 && k.y < 800 && k.x > -50 && k.x < 900).map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
+    ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}${d.town ? ' town' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
     ${labels.join('')}`;
   // side panel
-  const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), dives: []}));
-  $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}</p>
+  const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), town: TOWN.has(picked), dives: []}));
+  $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}${p.town ? ' · pinned at the town; add GPS to a dive here for the exact spot' : ''}</p>
       ${p.dives.length ? `<div class="mlist">${[...p.dives].sort((a, b) => b.date.localeCompare(a.date)).map(d => `<button class="dive mrow" data-id="${esc(d.id)}"><b>#${esc(d.no)}</b> ${esc(dstr(d.date))} · ${esc(fmt('depth', d.maxDepth))} · ${esc(d.bottomTime ?? '—')} min</button>`).join('')}</div>` : '<p>Not dived yet.</p>'}
       <button class="primary" id="mQuick" data-site="${esc(p.name)}" style="margin-top:10px">+ Quick log a dive here</button>`
     : `<h3>${logged.length ? `${logged.length} site${logged.length > 1 ? 's' : ''} dived` : 'No dives on the map yet'}</h3>
       <p class="note" style="margin:4px 0 0">${logged.length ? 'Tap a coral dot to see your dives there.' : 'Dives at the Florida sites in the list show up here.'} Teal dots are known sites you haven't logged.</p>
       ${logged.length ? `<div class="mlist" style="margin-top:10px">${[...logged].sort((a, b) => b.dives.length - a.dives.length).slice(0, 8).map(x => `<button class="mrow" data-pick="${esc(x.name)}"><b>${esc(x.name)}</b> · ${x.dives.length} dive${x.dives.length > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}`;
   const offSites = [...new Set(off.map(d => d.site))];
-  $('#mapOff').textContent = offSites.length ? `Not on the map: ${offSites.slice(0, 8).join(', ')}${offSites.length > 8 ? ` and ${offSites.length - 8} more` : ''}. Add GPS coordinates to those dives (full log, Dive basics) to place them.` : '';
+  $('#mapOff').textContent = [
+    abroad.size ? `Beyond this map: ${[...abroad].map(([a, n]) => `${a} (${n} dive${n > 1 ? 's' : ''})`).join(', ')}.` : '',
+    offSites.length ? `Not on the map: ${offSites.slice(0, 8).join(', ')}${offSites.length > 8 ? ` and ${offSites.length - 8} more` : ''}. Add GPS coordinates to those dives (full log, Dive basics) to place them.` : ''
+  ].filter(Boolean).join(' ');
   document.querySelectorAll('#mapViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mapView));
 }
 const mapRO = new ResizeObserver(() => drawMap());
