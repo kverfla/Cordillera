@@ -1,22 +1,21 @@
-import { brickognizeSearch, rebrickableSearch, catalogLinks, preparePhoto } from "./sources.js";
+import { brickognizeSearch, catalogLinks, preparePhoto, bricklinkImage } from "./sources.js";
+import { searchCatalog, loadCatalog } from "./catalog.js";
 import { analyzeWithClaude, describeClaudeError } from "./claude.js";
 
 const $ = (sel) => document.querySelector(sel);
-const KEYS = { claude: "minifig.claudeKey", rebrickable: "minifig.rebrickableKey", saved: "minifig.saved" };
+const KEYS = { claude: "minifig.claudeKey", saved: "minifig.saved" };
 const STRONG_MATCH = 75; // Claude confidence above which we skip the extra catalog search
 
 let photo = null;
+localStorage.removeItem("minifig.rebrickableKey"); // no longer used: name search is built in
 let running = null;
 
 // ---------- settings ----------
 const claudeKeyInput = $("#claudeKey");
-const rbKeyInput = $("#rebrickableKey");
 claudeKeyInput.value = localStorage.getItem(KEYS.claude) || "";
-rbKeyInput.value = localStorage.getItem(KEYS.rebrickable) || "";
 $("#settingsForm").addEventListener("submit", (e) => {
   e.preventDefault();
   saveKey(KEYS.claude, claudeKeyInput.value);
-  saveKey(KEYS.rebrickable, rbKeyInput.value);
   $("#settingsSaved").textContent = "Saved on this device.";
   updateModeNote();
   setTimeout(() => ($("#settingsSaved").textContent = ""), 2500);
@@ -27,12 +26,10 @@ function saveKey(name, value) {
   else localStorage.removeItem(name);
 }
 const claudeKey = () => localStorage.getItem(KEYS.claude) || "";
-const rebrickableKey = () => localStorage.getItem(KEYS.rebrickable) || "";
 
 function updateModeNote() {
   const parts = ["Photo search: Brickognize (BrickLink catalog)"];
   parts.push(claudeKey() ? "Claude visual check: on" : "Claude visual check: off (add a key in Settings)");
-  parts.push(rebrickableKey() ? "Rebrickable catalog search: on" : "Rebrickable catalog search: off");
   $("#modeNote").textContent = parts.join(" · ");
 }
 updateModeNote();
@@ -66,8 +63,8 @@ window.addEventListener("minifig:photo", async (e) => {
 async function loadPhoto(file) {
   try {
     photo = await preparePhoto(file);
-  } catch {
-    showError("That file couldn't be read as an image.");
+  } catch (err) {
+    showError(err?.message?.includes("format") ? err.message : "That file couldn't be read as an image.");
     return;
   }
   $("#preview").src = photo.dataUrl;
@@ -127,12 +124,12 @@ async function identify() {
     }
   }
 
-  // 3. Not a confident match? Search Rebrickable with Claude's catalog terms, then re-check.
+  // 3. Not a confident match? Search the bundled catalog with Claude's terms, then re-check.
   const top = analysis ? Math.max(0, ...analysis.rankings.map((r) => r.confidence)) : 0;
-  if (rebrickableKey() && analysis?.search_queries?.length && top < STRONG_MATCH) {
-    const s3 = steps.add("Searching Rebrickable's minifig catalog for more candidates");
+  if (analysis?.search_queries?.length && top < STRONG_MATCH) {
+    const s3 = steps.add("Searching the minifig catalog for more candidates");
     try {
-      const extra = await searchRebrickable(analysis.search_queries.slice(0, 3), signal);
+      const extra = await searchQueries(analysis.search_queries.slice(0, 3));
       const fresh = extra.filter((c) => !candidates.some((k) => sameFigure(k, c))).slice(0, 8);
       s3.done(`${fresh.length} more candidate${fresh.length === 1 ? "" : "s"}`);
       if (fresh.length) {
@@ -156,12 +153,21 @@ async function identify() {
   render(candidates, analysis, notes);
 }
 
-async function searchRebrickable(queries, signal) {
-  const lists = await Promise.all(
-    queries.map((q) => rebrickableSearch(q, rebrickableKey(), { signal }).catch(() => [])),
-  );
+async function searchQueries(queries) {
+  const lists = await Promise.all(queries.map((q) => searchCatalog(q, { limit: 4 }).then((r) => r.results)));
+  // Interleave so each query contributes its best hits first.
   const seen = new Set();
-  return lists.flat().filter((c) => !seen.has(c.key) && seen.add(c.key));
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    for (const list of lists) {
+      const c = list[i];
+      if (c && !seen.has(c.key)) {
+        seen.add(c.key);
+        out.push(c);
+      }
+    }
+  }
+  return out;
 }
 
 function sameFigure(a, b) {
@@ -228,6 +234,7 @@ function card(c, isTop) {
       isTop ? el("span", { class: "badge" }, "Best match") : null,
       el("h4", {}, c.name),
       el("p", { class: "meta" }, [id, c.category, `via ${c.source}`].filter(Boolean).join(" · ")),
+      c.sets?.length ? el("p", { class: "meta" }, `In set${c.sets.length > 1 ? "s" : ""} ${c.sets.join(", ")}`) : null,
       verdict,
       meter,
       c.judge?.reason ? el("p", { class: "reason" }, c.judge.reason) : null,
@@ -281,21 +288,42 @@ $("#nameSearch").addEventListener("submit", async (e) => {
   if (!q) return;
   const out = $("#nameResults");
   out.innerHTML = "";
-  out.append(el("p", { class: "links" }, "Open the catalogs: ", ...linkList(catalogLinks({ name: q }))));
-  if (!rebrickableKey()) {
-    out.append(el("p", { class: "hint" }, "Add a Rebrickable key in Settings to see catalog results here."));
-    return;
-  }
+  const status = el("p", { class: "hint", "aria-live": "polite" }, "Searching…");
+  out.append(status);
+  let limit = 24;
+  const grid = el("div", { class: "matches" });
+  const more = el("button", { type: "button", class: "save" }, "Show more");
+  // A BrickLink-style id (sw0001a, col097, hp150…): Rebrickable's data doesn't carry those,
+  // so show that BrickLink catalog entry directly.
+  const blId = /^[a-z]{2,4}\d{3,5}[a-z]?$/i.test(q) ? q.toLowerCase() : null;
+  const show = async () => {
+    const { total, partial, results } = await searchCatalog(q, { limit });
+    grid.innerHTML = "";
+    if (blId) {
+      grid.append(card({ key: `bl:${blId}`, source: "BrickLink", bricklinkId: blId, name: `BrickLink item ${blId}`, imageUrl: bricklinkImage(blId), score: null }, false));
+    }
+    results.forEach((c) => grid.append(card(c, false)));
+    status.textContent = !total && blId
+      ? `“${q}” looks like a BrickLink id — here's its BrickLink entry.`
+      : !total
+      ? `No figures match “${q}”. Try fewer or different words — a character name, theme, year or set number.`
+      : `${total.toLocaleString()} figure${total === 1 ? "" : "s"}${partial ? " matching some of your words" : ""}` +
+        (total > results.length ? `, showing ${results.length}` : "");
+    more.hidden = total <= results.length;
+  };
+  more.addEventListener("click", () => {
+    limit += 24;
+    show();
+  });
+  out.append(grid, more, el("p", { class: "links" }, "Also search on: ", ...linkList(catalogLinks({ name: q }))));
   try {
-    const hits = await rebrickableSearch(q, rebrickableKey(), { pageSize: 12 });
-    if (!hits.length) out.append(el("p", { class: "hint" }, "No Rebrickable results."));
-    const grid = el("div", { class: "matches" });
-    hits.forEach((c) => grid.append(card(c, false)));
-    out.append(grid);
+    await show();
   } catch (err) {
-    out.append(el("p", { class: "hint" }, err.message));
+    status.textContent = `The catalog couldn't load (${err.message}). Check your connection and try again.`;
   }
 });
+// Start fetching the catalog in the background so the first search is quick.
+$("#nameQuery").addEventListener("focus", () => loadCatalog().catch(() => {}), { once: true });
 
 // ---------- saved figures ----------
 function loadSaved() {

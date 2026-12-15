@@ -83,7 +83,7 @@ section>h2{font-size:19px;margin-bottom:12px}
 #notes{color:var(--mute);font-size:14px}
 form.inline{display:flex;gap:8px;flex-wrap:wrap}
 form.inline input{flex:1 1 220px}
-input[type=text],input[type=password]{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px;width:100%}
+input[type=text],input[type=search],input[type=password]{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px;width:100%}
 #nameResults{margin-top:12px;display:grid;gap:12px}
 .saved-list{display:grid;gap:10px}
 .saved-item{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
@@ -132,9 +132,9 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
     <label class="drop" id="drop">
-      <input type="file" id="photo" accept="image/*" capture="environment" aria-label="Choose or take a photo of a minifigure">
+      <input type="file" id="photo" accept="image/*" aria-label="Choose or take a photo of a minifigure">
       <img id="preview" alt="Your minifigure photo">
-      <span class="prompt"><strong>Take or choose a photo</strong><span>or drop / paste an image here</span></span>
+      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>or drop / paste an image here</span></span>
     </label>
     <div class="row">
       <button class="btn" id="identify" type="button" disabled>Identify</button>
@@ -154,7 +154,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
   <section aria-labelledby="h-name">
     <h2 id="h-name">Know the name? Search the catalogs</h2>
     <form class="inline" id="nameSearch">
-      <input type="text" id="nameQuery" placeholder="e.g. Luke Skywalker Hoth, Series 7 Bunny Suit Guy" aria-label="Minifigure name">
+      <input type="search" id="nameQuery" placeholder="e.g. Luke Skywalker Hoth, Bunny Suit, 75192" aria-label="Minifigure name, theme or set number" enterkeyhint="search">
       <button class="btn" type="submit">Search</button>
     </form>
     <div id="nameResults"></div>
@@ -169,16 +169,12 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
     <details>
       <summary>Settings</summary>
       <form id="settingsForm">
-        <p class="hint">The photo search works without any keys. Two optional keys make identification sharper:</p>
+        <p class="hint">Photo search and name search work without any key. An optional Claude key makes photo identification sharper:</p>
         <label class="field">Claude API key
           <input type="password" id="claudeKey" autocomplete="off" placeholder="sk-ant-…">
           <small>Claude looks at your photo next to each catalog picture, ranks them, and explains the differences between near-identical variants. Get a key at console.anthropic.com.</small>
         </label>
-        <label class="field">Rebrickable API key
-          <input type="password" id="rebrickableKey" autocomplete="off">
-          <small>Free from your Rebrickable account settings (API tab). Used to pull extra candidates from Rebrickable's minifig catalog, and for name search.</small>
-        </label>
-        <p class="warn">Keys are stored only in this browser and sent straight to Anthropic and Rebrickable. Don't use this on a shared computer, and use a key with a spending limit.</p>
+        <p class="warn">Keys are stored only in this browser and sent straight to Anthropic. Don't use this on a shared computer, and use a key with a spending limit.</p>
         <div class="row"><button class="btn" type="submit">Save keys</button><span id="settingsSaved" aria-live="polite"></span></div>
       </form>
     </details>
@@ -212,7 +208,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
 </main>
 
 <footer>
-  Photo search by Brickognize. Catalog data from BrickLink, Brickset and Rebrickable.
+  Photo search by Brickognize. Name search uses Rebrickable's minifig catalog. Links to BrickLink, Brickset and Rebrickable.
   LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app.
 </footer>
 

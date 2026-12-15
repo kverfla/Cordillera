@@ -1,9 +1,8 @@
-// Catalog sources: Brickognize (photo search keyed to BrickLink IDs),
-// Rebrickable (text search of the minifig catalog) and link builders for
-// BrickLink, Brickset and Rebrickable pages.
+// Catalog sources: Brickognize (photo search keyed to BrickLink IDs), link
+// builders for BrickLink, Brickset and Rebrickable pages, and photo resizing.
+// Name search uses the bundled catalog in catalog.js.
 
 const BRICKOGNIZE_URL = "https://api.brickognize.com/predict/figs/";
-const REBRICKABLE_API = "https://rebrickable.com/api/v3/lego";
 
 /**
  * Send a photo to Brickognize's minifigure recognizer.
@@ -36,32 +35,6 @@ export async function brickognizeSearch(blob, { signal } = {}) {
   });
 }
 
-/** Search Rebrickable's minifig catalog by text. Needs a free Rebrickable API key. */
-export async function rebrickableSearch(query, apiKey, { signal, pageSize = 6 } = {}) {
-  const url = `${REBRICKABLE_API}/minifigs/?search=${encodeURIComponent(query)}&page_size=${pageSize}`;
-  const res = await fetch(url, { headers: { Authorization: `key ${apiKey}` }, signal });
-  if (res.status === 401 || res.status === 403) throw new Error("Rebrickable rejected the API key");
-  if (!res.ok) throw new Error(`Rebrickable answered ${res.status}`);
-  const data = await res.json();
-  return (data.results || []).map((fig) => ({
-    key: `rb:${fig.set_num}`,
-    source: "Rebrickable",
-    bricklinkId: null,
-    rebrickableId: fig.set_num,
-    name: fig.name,
-    imageUrl: fig.set_img_url || null,
-    score: null,
-    category: fig.num_parts ? `${fig.num_parts} parts` : null,
-    rebrickableUrl: fig.set_url || null,
-  }));
-}
-
-/** Look up a BrickLink-numbered figure on Rebrickable (their search matches external IDs). */
-export async function rebrickableByBricklinkId(blId, apiKey, { signal } = {}) {
-  const hits = await rebrickableSearch(blId, apiKey, { signal, pageSize: 3 });
-  return hits[0] || null;
-}
-
 export function bricklinkImage(id) {
   return id ? `https://img.bricklink.com/ItemImage/MN/0/${encodeURIComponent(id)}.png` : null;
 }
@@ -91,16 +64,48 @@ export function catalogLinks(c) {
 
 /** Shrink a photo to at most maxSide pixels and re-encode as JPEG. */
 export async function preparePhoto(file, maxSide = 1280) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
+  const img = await decodeImage(file);
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
-  bitmap.close?.();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  canvas.getContext("2d").drawImage(img.source, 0, 0, w, h);
+  img.release();
   const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-  return { blob, dataUrl, base64: dataUrl.split(",")[1], width: w, height: h };
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+  return { blob: blob || dataUrlToBlob(dataUrl), dataUrl, base64: dataUrl.split(",")[1], width: w, height: h };
+}
+
+// createImageBitmap is fastest, but some Safari versions reject some photo
+// types (e.g. HEIC from the iPad/iPhone library); an <img> decodes anything
+// the browser can display.
+async function decodeImage(file) {
+  if ("createImageBitmap" in window) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { source: bmp, width: bmp.width, height: bmp.height, release: () => bmp.close?.() };
+    } catch {
+      /* fall back to <img> */
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const el = new Image();
+  el.decoding = "async";
+  el.src = url;
+  try {
+    await el.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error("This photo format can't be read here. Try a JPEG or PNG.");
+  }
+  return { source: el, width: el.naturalWidth, height: el.naturalHeight, release: () => URL.revokeObjectURL(url) };
+}
+
+function dataUrlToBlob(dataUrl) {
+  const bin = atob(dataUrl.split(",")[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: "image/jpeg" });
 }
