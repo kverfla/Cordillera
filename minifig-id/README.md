@@ -56,19 +56,35 @@ collection** (kept in this browser). Results already in your collection carry a
 green "In your collection" flag, in photo results and name search alike.
 Confidence is coloured green from 90%, orange from 75 to 89% and red below 75%.
 
-**Parts:** choose what the photo shows first: Whole minifigure, Torso, Legs, Head,
-Hair & headgear, Accessory, or Other part. A part photo goes to Brickognize's
-parts recognizer (up to 50 look-alikes), and results are limited to that kind of
-part using BrickLink's category. If none is of that kind, the closest parts of
-any kind are shown with a note. For a torso, the minifigures with a similar-looking
-torso are listed under the matches. Part results link to the BrickLink part page,
-BrickLink's list of minifigures with that part, and a Rebrickable search. Claude
-gets a part-specific prompt. Picked parts go into My collection, marked "Part".
-Marking boxes works the same way. For a part still on a figure, a tight box
-around just that part gives the best results.
+**Larger pictures:** tap any result's picture, in photo results, name search or
+My collection, to open it large. The viewer uses the biggest picture it can
+find. For a BrickLink figure it tries Brickset's large photo (only some figures
+have one), then BrickLink's picture, then Brickognize's thumbnail. Catalog
+figures use Rebrickable's 800 px photo, and parts show any extra angles
+Brickognize has. Your own photo shows alongside for comparison. Use the arrows,
+arrow keys or a swipe to step through the results in that list.
 
-**Several figures in one photo:** tap "Mark figures" and drag a box around each
-figure, or, with a Claude key, "Find figures automatically". Each box is cropped
+**Minifigure or part, worked out for you:** there's nothing to choose. Each photo,
+or each marked box, first goes to Brickognize's general recognizer, which compares
+it with minifigures and parts together. If the closest part looks more alike than
+the closest minifigure, it's treated as that part, and BrickLink's category says
+which kind: torso, legs, head, hair/headgear or accessory. Otherwise it's a whole
+minifigure. The result says "Looks like a torso" (or whatever it found), with
+"Not right? Search as:" buttons to search again as another kind. A marked box is
+judged and part-searched exactly as drawn. The usual small margin around it would
+take in bits of the head and legs around a torso still on a figure, and that
+would look like a whole figure.
+
+A part photo goes to Brickognize's parts recognizer (up to 50 look-alikes), and
+results are limited to that kind of part. For a torso, the minifigures with a
+similar-looking torso are listed under the matches. Part results link to the
+BrickLink part page, BrickLink's list of minifigures with that part, and a
+Rebrickable search. Claude gets a part-specific prompt. Picked parts go into My
+collection, marked "Part". Detection is weakest on plain parts with little print,
+such as plain legs. Use "Search as" for those.
+
+**Several figures or parts in one photo:** tap "Mark figures or parts" and drag
+a box around each one, or, with a Claude key, "Find them automatically". Each box is cropped
 from the full-resolution photo and identified separately.
 
 **Catalog links:** a figure with a BrickLink ID (from the photo search) links
@@ -136,6 +152,7 @@ deployment, move the Claude call behind a small server.
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
 - `sources.js`: Brickognize client (figures and parts), catalog link builders, photo resizing and cropping
+- `viewer.js`: the large picture viewer
 - `collection.js`: the user's collection (on the device, or in the account when signed in) and the "already identified" check
 - `sync.js`, `firebase-config.js`, `vendor/firebase-13.4.0/`: sign-in and sync (Firebase compat SDK 13.4.0, same build as the Dive log)
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)

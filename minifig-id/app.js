@@ -3,20 +3,25 @@ import { searchCatalog, loadCatalog } from "./catalog.js";
 import { searchParts, loadParts, figuresWithPart, PART_KINDS } from "./parts.js";
 import { analyzeWithClaude, detectFigures, describeClaudeError } from "./claude.js";
 import * as collection from "./collection.js";
+import * as viewer from "./viewer.js";
 
 const $ = (sel) => document.querySelector(sel);
-const KEYS = { claude: "minifig.claudeKey", photoKind: "minifig.photoKind", nameKind: "minifig.nameKind" };
+const KEYS = { claude: "minifig.claudeKey", nameKind: "minifig.nameKind" };
 const SHOW_FIRST = 5; // candidates shown per figure before "Show more"
 const MIN_BOX = 0.03; // smallest box, as a share of the photo's width/height
 
 let photo = null;
-// What the photo shows: "fig" (a whole minifigure), a part kind (torso, legs,
-// head, headgear, accessory) or "part" (any part).
-let photoKind = localStorage.getItem(KEYS.photoKind) || "fig";
+// What a photo shows is worked out for each figure or part: "fig" (a whole
+// minifigure), a part kind (torso, legs, head, headgear, accessory) or "part"
+// (another part). The person can correct it on the results.
 let nameKind = localStorage.getItem(KEYS.nameKind) || "fig";
+localStorage.removeItem("minifig.photoKind"); // the photo no longer asks what it shows
 const isFigKind = (k) => k === "fig";
-const things = (n, kind = photoKind) => (isFigKind(kind) ? (n === 1 ? "figure" : "figures") : n === 1 ? "part" : "parts");
 const kindLabel = (k) => PART_KINDS[k]?.label.toLowerCase() || "part";
+/** "a whole minifigure", "a torso", "hair or headgear"… */
+const kindPhrase = (k) =>
+  isFigKind(k) ? "a whole minifigure" : k === "legs" ? "legs" : k === "headgear" ? "hair or headgear" : k === "part" ? "a minifigure part" : `a ${kindLabel(k)}`;
+const KIND_CHOICES = [["fig", "Minifigure"], ["torso", "Torso"], ["legs", "Legs"], ["head", "Head"], ["headgear", "Hair & headgear"], ["accessory", "Accessory"], ["part", "Other part"]];
 let boxes = []; // figures marked on the photo, in photo pixels
 let drawMode = false;
 let running = null;
@@ -39,7 +44,7 @@ $("#settingsForm").addEventListener("submit", (e) => {
 const claudeKey = () => localStorage.getItem(KEYS.claude) || "";
 
 function updateModeNote() {
-  const parts = [`Photo search: Brickognize (BrickLink ${isFigKind(photoKind) ? "minifigures" : "parts"})`];
+  const parts = ["Photo search: Brickognize (BrickLink minifigures and parts)"];
   parts.push(claudeKey() ? "Claude visual check: on" : "Claude visual check: off (add a key in Settings)");
   $("#modeNote").textContent = parts.join(" · ");
 }
@@ -56,12 +61,6 @@ function chooser(root, get, set) {
   });
   sync();
 }
-chooser($("#photoKind"), () => photoKind, (k) => {
-  photoKind = k;
-  localStorage.setItem(KEYS.photoKind, k);
-  updateModeNote();
-  setDrawMode(drawMode); // relabels the tools
-});
 
 // ---------- photo input ----------
 const drop = $("#drop");
@@ -126,17 +125,16 @@ $("#autoFind").addEventListener("click", async () => {
   if (!photo || !claudeKey()) return;
   const btn = $("#autoFind");
   btn.disabled = true;
-  const kind = photoKind;
-  $("#boxHint").textContent = `Claude is looking for ${isFigKind(kind) ? "minifigures" : PART_KINDS[kind]?.plural || "parts"} in your photo…`;
+  $("#boxHint").textContent = "Claude is looking for minifigures and loose parts in your photo…";
   try {
-    const found = await detectFigures(claudeKey(), photo, { kind });
+    const found = await detectFigures(claudeKey(), photo, { kind: "auto" });
     boxes = found.map(({ x0, y0, x1, y1 }) => ({ x0, y0, x1, y1 }));
     setDrawMode(false);
     renderBoxes(
       null,
       found.length
-        ? `Claude found ${found.length} ${things(found.length, kind)}. Remove a wrong box with ×, or tap “Mark ${things(2, kind)}” to add one.`
-        : `Claude didn't find ${isFigKind(kind) ? "a minifigure" : `a ${kind === "part" ? "part" : kindLabel(kind)}`}. Mark it yourself, or identify the whole photo.`,
+        ? `Claude found ${found.length} ${found.length === 1 ? "figure or part" : "figures and parts"}. Remove a wrong box with ×, or tap “Mark figures or parts” to add one.`
+        : "Claude didn't find a minifigure or part. Mark it yourself, or identify the whole photo.",
     );
   } catch (err) {
     renderBoxes(null, describeClaudeError(err));
@@ -149,16 +147,16 @@ function setDrawMode(on) {
   drawMode = on;
   $("#stage").classList.toggle("drawing", on);
   $("#drawMode").setAttribute("aria-pressed", String(on));
-  $("#drawMode").textContent = on ? "Done marking" : boxes.length ? `Mark more ${things(2)}` : `Mark ${things(2)}`;
+  $("#drawMode").textContent = on ? "Done marking" : boxes.length ? "Mark more" : "Mark figures or parts";
   renderBoxes();
 }
 
 function updateTools() {
   $("#autoFind").hidden = !claudeKey();
-  $("#autoFind").textContent = `Find ${isFigKind(photoKind) ? "figures" : PART_KINDS[photoKind]?.plural || "parts"} automatically`;
+  $("#autoFind").textContent = "Find them automatically";
   $("#clearBoxes").hidden = !boxes.length;
   const n = boxes.length;
-  $("#identify").textContent = n > 1 ? `Identify ${n} ${things(2)}` : "Identify";
+  $("#identify").textContent = n > 1 ? `Identify all ${n}` : "Identify";
   $("#identify").disabled = !photo;
 }
 
@@ -188,17 +186,14 @@ function renderBoxes(temp = null, message = null) {
     boxesEl.append(place(b, el("div", { class: "box" }, el("span", { class: "box-n" }, String(i + 1)), x)));
   });
   if (temp) boxesEl.append(place(temp, el("div", { class: "box temp" })));
-  const what = isFigKind(photoKind) ? "minifigure" : photoKind === "part" ? "part" : kindLabel(photoKind);
   $("#boxHint").textContent =
     message ??
     (drawMode
-      ? `Drag a box around each ${what}. Tap × to remove a box.`
+      ? "Drag a box around each minifigure or part. Tap × to remove a box."
       : boxes.length
-        ? `${boxes.length} ${things(boxes.length)} marked; each is identified separately.`
-        : isFigKind(photoKind)
-          ? `Several minifigures in the photo? Tap “Mark figures” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}. Otherwise the whole photo is treated as one figure.`
-          : `Tip: tap “Mark parts” and drag a box tightly around the ${what}${claudeKey() ? ", or let Claude find it" : ""}, especially if it's still on a figure. Otherwise the whole photo is searched.`);
-  if (!drawMode) $("#drawMode").textContent = boxes.length ? `Mark more ${things(2)}` : `Mark ${things(2)}`;
+        ? `${boxes.length} marked; each is identified separately.`
+        : `Works for a whole minifigure or a single part such as a torso: the app tells which. Several in the photo? Tap “Mark figures or parts” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}.`);
+  if (!drawMode) $("#drawMode").textContent = boxes.length ? "Mark more" : "Mark figures or parts";
   updateTools();
 }
 
@@ -260,25 +255,40 @@ async function identify() {
   list.innerHTML = "";
   for (const k of [...rerenders.keys()]) if (k.startsWith("fig")) rerenders.delete(k);
 
-  const kind = photoKind;
   const regions = boxes.length ? boxes.map((box) => ({ box })) : [{ box: null }];
   const groups = regions.map((r, i) => {
-    const g = figureGroup(i + 1, regions.length, r.box ? cropPhoto(photo, r.box) : photo, !!r.box, kind);
+    const g = figureGroup(i + 1, regions.length, r.box ? cropPhoto(photo, r.box) : photo, !!r.box);
+    // Exactly the marked box, without the margin: the margin around a torso still on
+    // a figure takes in bits of head and legs, which then look like a whole figure.
+    g.tight = r.box ? cropPhoto(photo, r.box, { margin: 0 }) : null;
     list.append(g.root);
     return g;
   });
   $("#results").hidden = false;
-  $("#resultsTitle").textContent = regions.length > 1 ? `2. Matches for ${regions.length} ${things(2, kind)}` : "2. Matches";
+  $("#resultsTitle").textContent = regions.length > 1 ? `2. Matches for ${regions.length} figures or parts` : "2. Matches";
   $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
 
   for (const g of groups) {
     if (signal.aborted) return;
+    g.signal = signal;
     await identifyFigure(g, signal);
   }
 }
 
-function figureGroup(n, total, image, cropped, kind) {
-  const noun = isFigKind(kind) ? "Figure" : "Part";
+/** Search one figure or part again as the kind the person chose. */
+async function researchAs(g, kind) {
+  g.ctrl?.abort();
+  const ctrl = new AbortController();
+  g.ctrl = ctrl;
+  g.signal?.addEventListener("abort", () => ctrl.abort()); // a new photo search stops this one too
+  Object.assign(g, { kind, chosen: true, picked: null, pickedAdded: false, expanded: false, figs: [], searchFailed: false, ranked: [], analysis: null });
+  g.steps = new Steps(g.stepsRoot);
+  g.body.innerHTML = "";
+  await identifyFigure(g, ctrl.signal);
+}
+
+function figureGroup(n, total, image, cropped) {
+  const noun = "Item";
   const steps = el("ol", { class: "steps", "aria-live": "polite" });
   const body = el("div", { class: "group-body" });
   const root = el("section", { class: "figure-group", "aria-label": `${noun} ${n}` },
@@ -288,12 +298,34 @@ function figureGroup(n, total, image, cropped, kind) {
     ),
     body,
   );
-  return { n, kind, image, root, steps: new Steps(steps), body, key: `fig${n}`, picked: null, pickedAdded: false, expanded: false, figs: [] };
+  return { n, kind: "auto", image, root, stepsRoot: steps, steps: new Steps(steps), body, key: `fig${n}`, picked: null, pickedAdded: false, expanded: false, figs: [] };
 }
 
 async function identifyFigure(g, signal) {
-  const { steps, image, kind } = g;
+  const { steps, image } = g;
+
+  // 0. Whole minifigure or a single part? Brickognize's general recognizer
+  //    compares the photo with figures and parts together; whichever kind
+  //    looks most alike wins, and the part's catalog category says which part.
+  if (g.kind === "auto") {
+    const s0 = steps.add("Working out whether this is a whole minifigure or a part");
+    try {
+      const { items } = await brickognizeSearch((g.tight || image).blob, { what: "", topK: 20, minScore: 0.1, signal });
+      g.kind = whatIsIt(items);
+      s0.done(`looks like ${kindPhrase(g.kind)}`);
+    } catch (err) {
+      if (signal.aborted) return;
+      g.kind = "fig";
+      s0.fail("couldn't tell; searching as a whole minifigure");
+    }
+  }
+  if (g.n > 0) {
+    const h = g.root.querySelector(".group-head h3");
+    if (h) h.textContent = `${g.n}. ${isFigKind(g.kind) ? "Minifigure" : PART_KINDS[g.kind]?.label || "Part"}`;
+  }
+  const kind = g.kind;
   const isPart = !isFigKind(kind);
+  const query = isPart && g.tight ? g.tight : image; // a part is searched without the margin
   let candidates = [];
   let analysis = null;
   let found = null; // where Brickognize saw the figure or part in the image
@@ -303,7 +335,7 @@ async function identifyFigure(g, signal) {
   //    candidate, including the extra ones, is a photo look-alike, not a name match.
   const s1 = steps.add(isPart ? "Searching the BrickLink parts catalog by photo" : "Searching the BrickLink catalog by photo");
   try {
-    const r = await brickognizeSearch(image.blob, { what: isPart ? "parts" : "figs", topK: isPart ? 50 : 30, minScore: isPart ? 0.15 : 0.2, signal });
+    const r = await brickognizeSearch(query.blob, { what: isPart ? "parts" : "figs", topK: isPart ? 50 : 30, minScore: isPart ? 0.15 : 0.2, signal });
     found = r.box;
     candidates = r.items;
     if (isPart && kind !== "part") {
@@ -323,7 +355,7 @@ async function identifyFigure(g, signal) {
   // 2. More look-alikes by the torso, the most distinctive part of a figure:
   //    for a whole figure, other figures whose torso looks like this one; for a
   //    torso, the figures it looks like it comes from.
-  const torso = isPart ? (kind === "torso" || candidates[0]?.kind === "torso" ? image : null) : torsoOf(image, found);
+  const torso = isPart ? (kind === "torso" || candidates[0]?.kind === "torso" ? query : null) : torsoOf(image, found);
   if (torso && candidates.length) {
     const s2 = steps.add(isPart ? "Finding minifigures with a torso like this" : "Finding figures with a torso like this one");
     try {
@@ -350,7 +382,7 @@ async function identifyFigure(g, signal) {
     const extra = candidates.filter((c) => c.via);
     const judged = [...main.slice(0, 10), ...extra.slice(0, 4)];
     try {
-      analysis = await analyzeWithClaude(claudeKey(), image, judged, { signal, kind });
+      analysis = await analyzeWithClaude(claudeKey(), query, judged, { signal, kind });
       // Rankings refer to `judged`; point them at the full list.
       analysis.rankings = analysis.rankings.map((r) => ({ ...r, index: candidates.indexOf(judged[r.index]) }));
       s3.done(analysis.best_guess ? `looks like: ${analysis.best_guess}` : "done");
@@ -366,6 +398,17 @@ async function identifyFigure(g, signal) {
   g.notes = notes;
   renderGroup(g);
   rerenders.set(g.key, () => renderGroup(g));
+}
+
+/** Decide from the general recognizer's look-alikes what the photo shows. */
+function whatIsIt(items) {
+  const best = (type) =>
+    items.filter((c) => c.kind !== "set" && (type === "fig") === (c.kind === "fig")).sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
+  const fig = best("fig");
+  const part = best("part");
+  if (!part) return "fig";
+  if (!fig || part.score > fig.score) return part.kind;
+  return "fig";
 }
 
 /**
@@ -402,6 +445,7 @@ function rank(candidates, analysis) {
 function renderGroup(g) {
   const { body, ranked, analysis } = g;
   body.innerHTML = "";
+  body.append(kindRow(g));
 
   if (analysis) {
     body.append(
@@ -458,13 +502,28 @@ function renderGroup(g) {
   appendFigs(g);
 }
 
+/** "Looks like a torso. Not right? Search as: Minifigure · Legs · …" */
+function kindRow(g) {
+  const row = el("div", { class: "kind-row" },
+    el("span", {}, g.chosen ? `Searched as ${kindPhrase(g.kind)}.` : `Looks like ${kindPhrase(g.kind)}.`),
+    el("span", { class: "hint" }, " Not right? Search as:"),
+  );
+  for (const [k, label] of KIND_CHOICES) {
+    if (k === g.kind) continue;
+    const b = el("button", { type: "button", class: "tool" }, label);
+    b.addEventListener("click", () => researchAs(g, k));
+    row.append(b);
+  }
+  return row;
+}
+
 /** For a torso photo: the minifigures that look like they wear it. */
 function appendFigs(g) {
   if (!g.figs?.length) return;
   g.body.append(
     el("h4", { class: "subhead" }, "Minifigures with a torso like this"),
     el("p", { class: "hint" }, "Found by how the torso looks."),
-    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity" }))),
+    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity", photo: g.image.dataUrl }))),
   );
 }
 
@@ -473,7 +532,7 @@ function appendFigs(g) {
  * search) "Add to collection". Either way it is flagged when it's already in
  * the collection.
  */
-function card(c, { group = null, isTop = false, label = null } = {}) {
+function card(c, { group = null, isTop = false, label = null, photo = group?.image.dataUrl || null } = {}) {
   const id = c.bricklinkId || c.rebrickableId;
   const simLabel = label || (c.via === "torso" ? "Torso similarity" : "Photo similarity");
   const owned = collection.has(c);
@@ -522,8 +581,10 @@ function card(c, { group = null, isTop = false, label = null } = {}) {
     c.via === "torso" ? el("span", { class: "badge soft" }, "Similar torso") : null,
   ].filter(Boolean);
 
-  return el("article", { class: `match${isTop ? " top" : ""}${isPick ? " picked" : ""}${owned ? " owned" : ""}`, "data-key": c.key },
-    el("div", { class: "thumb" }, c.imageUrl ? el("img", { src: c.imageUrl, alt: c.name, loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", {}, "no picture")),
+  const thumb = el("button", { type: "button", class: "thumb", "aria-label": `Larger picture of ${c.name}` },
+    c.imageUrl ? el("img", { src: c.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", {}, "no picture"));
+  const node = el("article", { class: `match${isTop ? " top" : ""}${isPick ? " picked" : ""}${owned ? " owned" : ""}`, "data-key": c.key },
+    thumb,
     el("div", { class: "info" },
       badges.length ? el("div", { class: "badges" }, badges) : null,
       el("h4", {}, c.name),
@@ -537,6 +598,8 @@ function card(c, { group = null, isTop = false, label = null } = {}) {
     ),
     c.figCount ? figsButton(c) : null,
   );
+  viewer.attach(node, c, { photo, button: thumb });
+  return node;
 }
 
 /** A catalog part's "Used in N minifigures" list, opened on demand. */
@@ -709,17 +772,19 @@ function renderCollection() {
   saved.forEach((s) => {
     const rm = el("button", { type: "button", class: "remove", "aria-label": `Remove ${s.name}` }, "Remove");
     rm.addEventListener("click", () => collection.remove(s));
-    root.append(
-      el("div", { class: "saved-item" },
-        s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }),
+    const zoom = el("button", { type: "button", class: "zoom", "aria-label": `Larger picture of ${s.name}` },
+      s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }));
+    const item = el("div", { class: "saved-item" },
+        zoom,
         el("div", {},
           el("strong", {}, s.name),
           el("span", { class: "meta" }, [s.kind && s.kind !== "fig" ? "Part" : null, s.bricklinkId || s.rebrickableId, s.category].filter(Boolean).join(" · ")),
           el("span", { class: "links" }, ...linkList(catalogLinks(s))),
         ),
         rm,
-      ),
-    );
+      );
+    viewer.attach(item, s, { button: zoom });
+    root.append(item);
   });
 }
 collection.onChange(() => {

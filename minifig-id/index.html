@@ -73,6 +73,9 @@ section>h2{font-size:19px;margin-bottom:12px}
 .kinds-label{font-size:14px;color:var(--mute);margin-right:4px}
 .kinds .tool{padding:6px 12px}
 .subhead{font-size:15px;margin:6px 0 0}
+.kind-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.kind-row>span:first-child{font-weight:700}
+.kind-row .tool{padding:4px 10px;font-size:13px}
 .figs-of{display:grid;gap:8px;grid-column:1/-1}
 .figs-of>.linkish{padding:0}
 .figs-of .match{grid-template-columns:64px 1fr;padding:8px;gap:8px}
@@ -156,6 +159,24 @@ header h1,header p{padding-right:120px}
 .where{font-size:13px;font-weight:400;color:var(--mute);margin-left:6px}
 dialog{border:0;border-radius:16px;padding:0;width:min(440px,calc(100% - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(20,16,8,.45)}
+#viewer{width:min(760px,calc(100% - 16px));max-height:calc(100dvh - 16px)}
+.vbody{padding:10px 18px 18px;display:grid;gap:10px}
+.vstage{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:6px}
+.vmain{margin:0;background:#fff;border-radius:12px;display:grid;place-items:center;min-height:240px;position:relative;touch-action:pan-y}
+.vmain img{max-width:100%;max-height:min(62dvh,640px);object-fit:contain;display:block}
+.vmain figcaption{position:absolute;right:8px;bottom:6px;font-size:11px;color:#777;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 6px}
+.vnav{width:40px;height:56px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:28px;line-height:1;cursor:pointer;color:var(--ink)}
+.vnav:disabled{opacity:.25;cursor:default}
+.vviews{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.vviews button{width:56px;height:56px;padding:2px;border:2px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.vviews button[aria-pressed=true]{border-color:var(--yellow)}
+.vviews img{max-width:100%;max-height:100%;object-fit:contain}
+.vcompare{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.vcompare img{width:64px;height:84px;object-fit:contain;background:#fff;border:2px solid var(--yellow);border-radius:8px}
+.vcount{text-align:center;font-size:13px}
+button.thumb{border:0;padding:0;cursor:zoom-in;width:100%}
+.saved-item button.zoom{border:0;padding:0;background:none;cursor:zoom-in;line-height:0}
+@media (max-width:520px){.vstage{grid-template-columns:1fr}.vnav{display:none}}
 .dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 0}
 .dhead h2{font-size:20px}
 .dbody{padding:12px 18px 18px;display:grid;gap:12px}
@@ -195,19 +216,9 @@ dialog::backdrop{background:rgba(20,16,8,.45)}
 
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
-    <div class="kinds" id="photoKind" role="group" aria-label="What's in the photo?">
-      <span class="kinds-label">What's in the photo?</span>
-      <button type="button" class="tool" data-kind="fig" aria-pressed="true">Whole minifigure</button>
-      <button type="button" class="tool" data-kind="torso" aria-pressed="false">Torso</button>
-      <button type="button" class="tool" data-kind="legs" aria-pressed="false">Legs</button>
-      <button type="button" class="tool" data-kind="head" aria-pressed="false">Head</button>
-      <button type="button" class="tool" data-kind="headgear" aria-pressed="false">Hair &amp; headgear</button>
-      <button type="button" class="tool" data-kind="accessory" aria-pressed="false">Accessory</button>
-      <button type="button" class="tool" data-kind="part" aria-pressed="false">Other part</button>
-    </div>
     <label class="drop" id="drop">
-      <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of one or more minifigures">
-      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>One figure or a group · or drop / paste an image here</span></span>
+      <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of minifigures or minifigure parts">
+      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>A minifigure, a part such as a torso, or a group · or drop / paste an image here</span></span>
     </label>
     <div id="editor" hidden>
       <div class="stage" id="stage">
@@ -328,6 +339,24 @@ dialog::backdrop{background:rgba(20,16,8,.45)}
     <p class="err" id="aProblem" hidden></p>
     <div class="row"><button type="button" class="btn" id="aOut">Sign out</button><button type="button" class="save" id="aClear">Delete synced collection</button></div>
     <p class="err" id="aErr2" role="alert"></p>
+  </div>
+</dialog>
+<dialog id="viewer" aria-labelledby="vT">
+  <div class="dhead"><h2 id="vT"></h2><button type="button" class="x" id="vX" aria-label="Close">×</button></div>
+  <div class="vbody">
+    <div class="vstage">
+      <button type="button" class="vnav" id="vPrev" aria-label="Previous result">‹</button>
+      <figure class="vmain">
+        <img id="vImg" alt="">
+        <figcaption id="vSrc"></figcaption>
+      </figure>
+      <button type="button" class="vnav" id="vNext" aria-label="Next result">›</button>
+    </div>
+    <div class="vviews" id="vViews" hidden></div>
+    <div class="vcompare" id="vYours" hidden><img id="vYoursImg" alt="Your photo"><span>Your photo</span></div>
+    <p class="meta" id="vMeta"></p>
+    <p class="links" id="vLinks"></p>
+    <p class="hint vcount" id="vCount"></p>
   </div>
 </dialog>
 <dialog id="mergeDlg" aria-labelledby="mergeT">
