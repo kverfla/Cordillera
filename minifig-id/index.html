@@ -24,6 +24,7 @@
 --card:light-dark(#ffffff,#211e17);--line:light-dark(#e7dfc9,#3a3427);--soft:light-dark(#fff4cf,#2b2618);
 --red:#d01012;--redink:light-dark(#b00d0f,#ff6b6b);--yellow:#ffcf00;--blue:light-dark(#0055bf,#6fa8ff);--green:light-dark(#237841,#5ccf86)}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
 h1,h2,h3,h4{margin:0;line-height:1.15}
@@ -38,9 +39,6 @@ section{background:var(--card);border:1px solid var(--line);border-radius:16px;p
 section>h2{font-size:19px;margin-bottom:12px}
 .drop{border:3px dashed var(--line);border-radius:14px;min-height:220px;display:grid;place-items:center;text-align:center;padding:16px;cursor:pointer;position:relative;background:var(--soft);transition:border-color .15s}
 .drop.over{border-color:var(--red)}
-.drop img{display:none;max-height:340px;max-width:100%;border-radius:10px}
-.drop.has-photo img{display:block}
-.drop.has-photo .prompt{display:none}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .prompt strong{display:block;font-size:18px}
 .prompt span{color:var(--mute);font-size:14px}
@@ -49,18 +47,48 @@ section>h2{font-size:19px;margin-bottom:12px}
 .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .btn:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #c9a200}
 #modeNote{color:var(--mute);font-size:13px}
-#steps{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px;font-size:15px}
-#steps li::before{display:inline-block;width:1.4em}
-#steps li.working::before{content:"…";color:var(--mute)}
-#steps li.ok::before{content:"✓";color:var(--green);font-weight:700}
-#steps li.fail::before{content:"✕";color:var(--redink);font-weight:700}
-#steps .detail{color:var(--mute)}
+.steps,#steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px;font-size:14px}
+.steps li::before,#steps li::before{display:inline-block;width:1.4em}
+.steps li.working::before{content:"…";color:var(--mute)}
+.steps li.ok::before{content:"✓";color:var(--green);font-weight:700}
+.steps li.fail::before{content:"✕";color:var(--redink);font-weight:700}
+.steps .detail{color:var(--mute)}
+#editor{display:grid;gap:10px}
+.stage{position:relative;justify-self:center;max-width:100%;line-height:0;border-radius:10px;overflow:hidden;background:var(--soft)}
+.stage img{display:block;max-width:100%;max-height:min(60vh,520px);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.boxes{position:absolute;inset:0}
+.stage.drawing .boxes{cursor:crosshair;touch-action:none;outline:3px dashed var(--yellow);outline-offset:-3px}
+.box{position:absolute;border:3px solid var(--yellow);border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.35)}
+.box.temp{border-style:dashed}
+.box-n{position:absolute;left:-3px;top:-3px;background:var(--yellow);color:#1d1a14;font:700 13px/1 Rubik,system-ui,sans-serif;padding:4px 7px;border-radius:6px 0 6px 0}
+.box-x{position:absolute;right:-3px;top:-3px;width:30px;height:30px;border:0;border-radius:0 6px 0 8px;background:#1d1a14;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tool{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.tool[aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#1d1a14;font-weight:700}
+.tool:disabled{opacity:.5}
+.tool input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+#boxHint{text-align:center;font-size:14px}
+.figure-group{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px;margin-bottom:14px;background:var(--bg)}
+.figure-group:last-child{margin-bottom:0}
+.group-head{background:none;color:inherit;padding:0;display:flex;gap:12px;align-items:flex-start}
+.group-head .crop{width:72px;height:96px;object-fit:contain;background:#fff;border-radius:8px;border:2px solid var(--yellow);flex:none}
+.group-head h3{font-size:17px}
+.group-body{display:grid;gap:10px}
+.summary{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.summary .theme{color:var(--mute)}
+.summary p{margin:4px 0 0}
+.pick-note{margin:0;font-weight:700;color:var(--green)}
+.linkish{background:none;border:0;color:var(--blue);text-decoration:underline;cursor:pointer;padding:4px 0;justify-self:start;font-size:15px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge.owned{background:var(--green)}
+.badge.pick-badge{background:var(--green)}
+.badge.soft{background:var(--line);color:var(--ink)}
+.match.owned{border-color:light-dark(#9fd3b0,#2f6b45)}
+.match.picked{border:2px solid var(--green);box-shadow:0 0 0 3px light-dark(#dff3e6,#163322)}
+.pick{background:var(--yellow);color:#1d1a14;border:0;border-radius:999px;padding:6px 16px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 2px 0 #c9a200}
+.links small{color:var(--mute)}
 #error{color:var(--redink);font-weight:500;margin:12px 0 0}
-#summary{background:var(--soft);border-radius:12px;padding:14px;margin-bottom:14px}
-#summary h3{font-size:20px}
-#summary .theme{color:var(--mute);margin:2px 0 8px;font-size:14px}
-#summary p{margin:6px 0}
-.matches,#matches{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.matches{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 .match{display:grid;grid-template-columns:110px 1fr;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .match.top{border:2px solid var(--yellow);box-shadow:0 0 0 3px light-dark(#fff4cf,#3b3216)}
 .thumb{background:#fff;border-radius:8px;display:grid;place-items:center;aspect-ratio:3/4;overflow:hidden;color:#888;font-size:12px}
@@ -73,14 +101,17 @@ section>h2{font-size:19px;margin-bottom:12px}
 .verdict.exact{color:var(--green)}.verdict.variant{color:var(--blue)}.verdict.different{color:var(--mute)}
 .meter{width:100%}
 .meter .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-.meter .bar span{display:block;height:100%;background:var(--red)}
+.meter .bar span{display:block;height:100%}
 .meter .pct{font-size:12px;color:var(--mute)}
+.meter .pct b{font-weight:700}
+.meter.high .bar span{background:#1f9d4c}.meter.high .pct b{color:light-dark(#1a7f3e,#4fd07d)}
+.meter.medium .bar span{background:#f08c00}.meter.medium .pct b{color:light-dark(#b35f00,#ffb347)}
+.meter.low .bar span{background:#d62b2b}.meter.low .pct b{color:light-dark(#b3191c,#ff7a7a)}
 .reason{font-size:14px;margin:0}
 .links{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin:0;align-items:center}
 .save,.remove{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
 .save:disabled{opacity:.6;cursor:default}
 .empty,.hint{color:var(--mute);margin:0}
-#notes{color:var(--mute);font-size:14px}
 form.inline{display:flex;gap:8px;flex-wrap:wrap}
 form.inline input{flex:1 1 220px}
 input[type=text],input[type=search],input[type=password]{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px;width:100%}
@@ -132,10 +163,22 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
     <label class="drop" id="drop">
-      <input type="file" id="photo" accept="image/*" aria-label="Choose or take a photo of a minifigure">
-      <img id="preview" alt="Your minifigure photo">
-      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>or drop / paste an image here</span></span>
+      <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of one or more minifigures">
+      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>One figure or a group · or drop / paste an image here</span></span>
     </label>
+    <div id="editor" hidden>
+      <div class="stage" id="stage">
+        <img id="preview" alt="Your photo">
+        <div class="boxes" id="boxes"></div>
+      </div>
+      <div class="tools">
+        <label class="tool">Change photo<input type="file" class="photo-input" accept="image/*" aria-label="Choose another photo"></label>
+        <button type="button" class="tool" id="drawMode" aria-pressed="false">Mark figures</button>
+        <button type="button" class="tool" id="autoFind" hidden>Find figures automatically</button>
+        <button type="button" class="tool" id="clearBoxes" hidden>Clear boxes</button>
+      </div>
+      <p class="hint" id="boxHint" aria-live="polite"></p>
+    </div>
     <div class="row">
       <button class="btn" id="identify" type="button" disabled>Identify</button>
       <span id="modeNote"></span>
@@ -145,10 +188,8 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
   </section>
 
   <section id="results" aria-labelledby="h-results" hidden>
-    <h2 id="h-results">2. Matches</h2>
-    <div id="summary" hidden></div>
+    <h2 id="h-results"><span id="resultsTitle">2. Matches</span></h2>
     <div id="matches"></div>
-    <p id="notes"></p>
   </section>
 
   <section aria-labelledby="h-name">
@@ -161,7 +202,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
   </section>
 
   <section aria-labelledby="h-saved">
-    <h2 id="h-saved">My figures <span id="savedCount"></span></h2>
+    <h2 id="h-saved">My collection <span id="savedCount"></span></h2>
     <div class="saved-list" id="saved"></div>
   </section>
 
@@ -203,6 +244,7 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30
       <li>Fill the frame with the figure and keep it in focus; avoid strong glare on printed torsos.</li>
       <li>Keep its original hair/helmet and accessories on: they're often what tells variants apart.</li>
       <li>Not sure? Try a second photo from the back — back prints separate many variants.</li>
+      <li>Several figures in one photo? Leave a little space between them, then mark each one with a box.</li>
     </ul>
   </section>
 </main>
