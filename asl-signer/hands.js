@@ -8,7 +8,7 @@
 // positive spread fans toward the thumb. The thumb is placed by a target for its tip, either a
 // point in the hand frame or a spot on one of the fingers, and reaches it by two-bone IK.
 
-import { HAND_SCALE } from "./body.js";
+import { HAND_SCALE, HAND_SIZE } from "./body.js";
 
 export const FINGERS = ["index", "middle", "ring", "pinky"];
 
@@ -16,23 +16,24 @@ const S = HAND_SCALE;
 const sc = (v) => v.map((x) => x * S);
 
 // Knuckles and bone lengths measured from the avatar model (models/signer.glb, as scaled in
-// body.js), so the drawn fingers end where these chains say they do.
+// body.js, then by HAND_SIZE), so the drawn fingers end where these chains say they do.
+const sz = (v) => v.map((x) => x * HAND_SIZE);
 const BASE = {
-  index: [0.025, 0.0985, 0.0045],
-  middle: [0.0, 0.0973, 0.0],
-  ring: [-0.0185, 0.0921, 0.0001],
-  pinky: [-0.0359, 0.0833, 0.0045],
+  index: sz([0.025, 0.0985, 0.0045]),
+  middle: sz([0.0, 0.0973, 0.0]),
+  ring: sz([-0.0185, 0.0921, 0.0001]),
+  pinky: sz([-0.0359, 0.0833, 0.0045]),
 };
 const LEN = {
-  index: [0.0247, 0.0219, 0.0263],
-  middle: [0.0325, 0.0266, 0.026],
-  ring: [0.0285, 0.0237, 0.0257],
-  pinky: [0.0204, 0.015, 0.0191],
+  index: sz([0.0247, 0.0219, 0.0263]),
+  middle: sz([0.0325, 0.0266, 0.026]),
+  ring: sz([0.0285, 0.0237, 0.0257]),
+  pinky: sz([0.0204, 0.015, 0.0191]),
 };
 export const FINGER_RADIUS = { index: 0.0079 * S, middle: 0.0081 * S, ring: 0.0077 * S, pinky: 0.0067 * S, thumb: 0.0092 * S };
-export const THUMB_BASE = [0.0232, 0.035, 0.0035]; // base of the thumb's metacarpal
-const THUMB_META = 0.0296; // to the thumb's knuckle
-const THUMB_PHAL = 0.0611; // knuckle to tip
+export const THUMB_BASE = sz([0.0232, 0.035, 0.0035]); // base of the thumb's metacarpal
+const THUMB_META = 0.0296 * HAND_SIZE; // to the thumb's knuckle
+const THUMB_PHAL = 0.0611 * HAND_SIZE; // knuckle to tip
 export const PALM = { c: sc([0, 0.046, 0]), size: sc([0.082, 0.086, 0.028]) };
 
 // ---- Handshapes --------------------------------------------------------------------------
