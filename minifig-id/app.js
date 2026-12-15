@@ -4,6 +4,8 @@ import { searchParts, loadParts, figuresWithPart, PART_KINDS } from "./parts.js"
 import { analyzeWithClaude, detectFigures, describeClaudeError } from "./claude.js";
 import * as collection from "./collection.js";
 import * as viewer from "./viewer.js";
+import { organize, describe } from "./organize.js";
+import { findObjects } from "./detect.js";
 
 const $ = (sel) => document.querySelector(sel);
 const KEYS = { claude: "minifig.claudeKey", nameKind: "minifig.nameKind" };
@@ -111,6 +113,17 @@ async function loadPhoto(file) {
   $("#error").hidden = true;
   $("#steps").hidden = true;
   renderBoxes();
+  // Several figures or parts in the photo? Box them straight away.
+  let found = [];
+  try {
+    found = findObjects(photo);
+  } catch {
+    found = [];
+  }
+  if (found.length) {
+    boxes = found;
+    renderBoxes(null, `Found ${found.length} figures or parts; each is identified separately. Remove a wrong box with ×, or tap “Mark more” to add one${claudeKey() ? ". “Find them with Claude” looks more carefully" : ""}.`);
+  }
 }
 
 // ---------- marking figures on the photo ----------
@@ -153,7 +166,7 @@ function setDrawMode(on) {
 
 function updateTools() {
   $("#autoFind").hidden = !claudeKey();
-  $("#autoFind").textContent = "Find them automatically";
+  $("#autoFind").textContent = "Find them with Claude";
   $("#clearBoxes").hidden = !boxes.length;
   const n = boxes.length;
   $("#identify").textContent = n > 1 ? `Identify all ${n}` : "Identify";
@@ -192,7 +205,7 @@ function renderBoxes(temp = null, message = null) {
       ? "Drag a box around each minifigure or part. Tap × to remove a box."
       : boxes.length
         ? `${boxes.length} marked; each is identified separately.`
-        : `Works for a whole minifigure or a single part such as a torso: the app tells which. Several in the photo? Tap “Mark figures or parts” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}.`);
+        : `Works for a whole minifigure or a single part such as a torso: the app tells which. Several in the photo? Spread them out a little so the app can box each one, or tap “Mark figures or parts” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}.`);
   if (!drawMode) $("#drawMode").textContent = boxes.length ? "Mark more" : "Mark figures or parts";
   updateTools();
 }
@@ -773,32 +786,97 @@ $("#nameSearch").addEventListener("submit", async (e) => {
 $("#nameQuery").addEventListener("focus", () => (isFigKind(nameKind) ? loadCatalog() : loadParts()).catch(() => {}), { once: true });
 
 // ---------- the collection ----------
+let groupBy = localStorage.getItem("minifig.groupBy") || "theme";
+const closedGroups = new Set(); // groups the person collapsed, kept across re-renders
+chooser($("#groupBy"), () => groupBy, (k) => {
+  groupBy = k;
+  localStorage.setItem("minifig.groupBy", k);
+  renderCollection();
+});
+$("#colFilter").addEventListener("input", () => renderCollection());
+$("#colToggle").addEventListener("click", () => {
+  const groups = [...document.querySelectorAll("#saved .col-group")];
+  const collapse = groups.some((d) => d.open);
+  groups.forEach((d) => {
+    d.open = !collapse;
+    if (collapse) closedGroups.add(d.dataset.key);
+    else closedGroups.delete(d.dataset.key);
+  });
+  $("#colToggle").textContent = collapse ? "Expand all" : "Collapse all";
+});
+
 function renderCollection() {
   const saved = collection.list();
   const root = $("#saved");
   root.innerHTML = "";
   $("#savedCount").textContent = saved.length ? `(${saved.length})` : "";
+  $("#colTools").hidden = !saved.length;
   if (!saved.length) {
     root.append(el("p", { class: "hint" }, "Figures and parts you identify (“This is it”) or add from search appear here. Sign in to keep them on all your devices."));
     return;
   }
-  saved.forEach((s) => {
-    const rm = el("button", { type: "button", class: "remove", "aria-label": `Remove ${s.name}` }, "Remove");
-    rm.addEventListener("click", () => collection.remove(s));
-    const zoom = el("button", { type: "button", class: "zoom", "aria-label": `Larger picture of ${s.name}` },
-      s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }));
-    const item = el("div", { class: "saved-item" },
-        zoom,
-        el("div", {},
-          el("strong", {}, s.name),
-          el("span", { class: "meta" }, [s.kind && s.kind !== "fig" ? "Part" : null, s.bricklinkId || s.rebrickableId, s.category].filter(Boolean).join(" · ")),
-          el("span", { class: "links" }, ...linkList(catalogLinks(s))),
-        ),
-        rm,
-      );
-    viewer.attach(item, s, { button: zoom });
-    root.append(item);
-  });
+  const filter = $("#colFilter").value.trim();
+  const groups = organize(saved, groupBy, filter);
+  const shown = groups.reduce((n, g) => n + g.items.length, 0);
+  if (!shown) {
+    root.append(el("p", { class: "hint" }, `Nothing in your collection matches “${filter}”.`));
+    $("#colToggle").hidden = true;
+    return;
+  }
+  if (filter) root.append(el("p", { class: "hint" }, `${shown} of ${saved.length} match “${filter}”.`));
+
+  for (const g of groups) {
+    const list = el("div", { class: "saved-list" }, g.items.map(savedItem));
+    if (!g.title) {
+      root.append(list);
+      continue;
+    }
+    const d = el("details", { class: "col-group", "data-key": g.key },
+      el("summary", {},
+        el("strong", {}, g.title),
+        el("span", { class: "n" }, String(g.items.length)),
+        g.note ? el("span", { class: "gnote" }, g.note) : null,
+      ),
+      list,
+    );
+    d.open = !closedGroups.has(g.key) || !!filter; // a filter opens every group it matches
+    d.addEventListener("toggle", () => {
+      if (d.open) closedGroups.delete(g.key);
+      else closedGroups.add(g.key);
+    });
+    root.append(d);
+  }
+  const grouped = groups.some((g) => g.title);
+  $("#colToggle").hidden = !grouped || groups.length < 2;
+  $("#colToggle").textContent = [...root.querySelectorAll(".col-group")].some((d) => d.open) ? "Collapse all" : "Expand all";
+}
+
+function savedItem(s) {
+  const d = describe(s);
+  const rm = el("button", { type: "button", class: "remove", "aria-label": `Remove ${s.name}` }, "Remove");
+  rm.addEventListener("click", () => collection.remove(s));
+  const zoom = el("button", { type: "button", class: "zoom", "aria-label": `Larger picture of ${s.name}` },
+    s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }));
+  // What the item's group doesn't already say.
+  const where = [
+    groupBy !== "theme" && d.isFig && d.theme !== "Theme unknown" ? d.theme : null,
+    d.subtheme,
+    groupBy !== "character" && d.isFig ? d.character : null,
+    !d.isFig && groupBy !== "type" ? d.type.replace(/s$/, "") : null,
+    d.year,
+  ].filter(Boolean);
+  const item = el("div", { class: "saved-item" },
+    zoom,
+    el("div", {},
+      el("strong", {}, s.name),
+      where.length ? el("span", { class: "where-in" }, where.join(" · ")) : null,
+      el("span", { class: "meta" }, [s.bricklinkId || s.rebrickableId, groupBy === "added" || !s.savedAt ? null : `added ${new Date(s.savedAt).toLocaleDateString()}`].filter(Boolean).join(" · ")),
+      el("span", { class: "links" }, ...linkList(catalogLinks(s))),
+    ),
+    rm,
+  );
+  viewer.attach(item, s, { button: zoom });
+  return item;
 }
 collection.onChange(() => {
   renderCollection();

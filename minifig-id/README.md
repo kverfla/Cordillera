@@ -68,6 +68,9 @@ side with the result, at the same size. Your photo is cropped to the figure or
 part Brickognize found in it, so it isn't lost in the background. Tap either
 picture to see it on its own, bigger, and tap again to compare. Use the arrows,
 arrow keys or a swipe to step through the results; your photo stays put.
+The viewer has the result's own button. Opened from a photo search, **This is
+it** picks that result, closes the viewer and highlights your pick. Opened from
+name search, **Add to collection** adds it and the viewer stays open.
 
 **Minifigure or part, worked out for you:** there's nothing to choose. Each photo,
 or each marked box, first goes to Brickognize's general recognizer, which compares
@@ -88,15 +91,37 @@ Rebrickable search. Claude gets a part-specific prompt. Picked parts go into My
 collection, marked "Part". Detection is weakest on plain parts with little print,
 such as plain legs. Use "Search as" for those.
 
-**Several figures or parts in one photo:** tap "Mark figures or parts" and drag
-a box around each one, or, with a Claude key, "Find them automatically". Each box is cropped
-from the full-resolution photo and identified separately.
+**Several figures or parts in one photo:** the app boxes each one by itself
+as soon as the photo loads, without a key and without sending the photo anywhere
+(`detect.js` learns the background colour from the photo's edges and finds what
+stands out from it). Remove a wrong box with ×, or tap "Mark more" to drag one
+around something it missed. Works best when the figures stand apart on a plain
+surface; figures that overlap may share one box. With a Claude key, "Find them
+with Claude" looks more carefully. Each box is cropped from the full-resolution
+photo and identified separately.
 
 **Catalog links:** a figure with a BrickLink ID (from the photo search) links
 straight to its BrickLink, Brickset and Rebrickable pages. Catalog figures have
 only Rebrickable's long names, which BrickLink and Brickset searches don't match.
 They link instead to the set the figure comes in: Brickset's "minifigs in set" page
 and BrickLink's set inventory list that set's few figures, this one among them.
+
+## My collection
+
+The collection can be grouped by **Theme**, **Character**, **Type** (minifigures,
+torsos, legs, heads, hair and headgear, accessories) or **Date added** (by month),
+or listed **A–Z**. A filter box narrows it by name, theme, subtheme or id.
+Groups can be collapsed, and the choice of grouping is remembered.
+
+Groups are worked out from what each saved item already holds, so older and
+synced items group the same way and nothing extra is stored:
+- **Theme and subtheme:** from the catalog category, e.g. BrickLink's
+  "Star Wars / Episode 1" or Rebrickable's "Star Wars › Episode IV-VI". Items with
+  no category use their BrickLink id prefix (`sw` is Star Wars, `col` is
+  Collectible Minifigures). Loose parts have their own group.
+- **Character:** the name before the first comma, without brackets, so
+  "Luke Skywalker, Hoth Outfit" and "Luke Skywalker (Hoth)" group together.
+- **Year:** shown when the catalog has it (Rebrickable figures).
 
 ## Sign-in and sync
 
@@ -157,7 +182,9 @@ deployment, move the Claude call behind a small server.
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
 - `sources.js`: Brickognize client (figures and parts), catalog link builders, photo resizing and cropping
-- `viewer.js`: the large picture viewer
+- `viewer.js`: the large picture viewer, with its "This is it" button
+- `detect.js`: finding several figures or parts in one photo, on the device
+- `organize.js`: grouping the collection by theme, character, type or date
 - `collection.js`: the user's collection (on the device, or in the account when signed in) and the "already identified" check
 - `sync.js`, `firebase-config.js`, `vendor/firebase-13.4.0/`: sign-in and sync (Firebase compat SDK 13.4.0, same build as the Dive log)
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)

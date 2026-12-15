@@ -55,6 +55,8 @@ export function open(node, { dir = 0 } = {}) {
   showBest(sources, my);
   showViews(views, my);
 
+  showAction(node, !!photo);
+
   const sibs = siblings();
   const i = sibs.indexOf(node);
   $("#vPrev").disabled = i <= 0;
@@ -63,6 +65,57 @@ export function open(node, { dir = 0 } = {}) {
   if (opening) zoomIn(node);
   else if (dir && !calm()) img.animate([{ opacity: 0, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: "none" }], { duration: 260, easing: EASE });
 }
+
+// ---------- choosing from the viewer ----------
+
+/**
+ * The result's own action, offered under the pictures: "This is it" for a match
+ * from a photo search, "Add to collection" in name search. It presses the same
+ * button on the result, so the collection and the result list update as usual.
+ */
+function resultAction(node) {
+  const b = node.querySelector(".info > .pick, .info > .save");
+  if (!b || b.textContent === "Undo") return null;
+  return b;
+}
+
+function showAction(node, fromPhoto) {
+  const b = resultAction(node);
+  const pick = $("#vPick");
+  $("#vAct").hidden = !b;
+  if (!b) return;
+  const isPick = b.classList.contains("pick");
+  pick.textContent = isPick ? (fromPhoto ? "This is it — it matches my photo" : "This is it") : b.disabled ? "✓ In your collection" : "Add to collection";
+  pick.disabled = !isPick && b.disabled;
+  pick.classList.toggle("done", !isPick && b.disabled);
+  $("#vPickNote").textContent = isPick && node.classList.contains("owned") ? "Already in your collection" : "";
+}
+
+$("#vPick").addEventListener("click", async () => {
+  const node = current;
+  const b = node && resultAction(node);
+  if (!b) return;
+  const key = node.dataset.key;
+  const list = node.parentElement;
+  const isPick = b.classList.contains("pick");
+  b.click(); // the result list re-renders: find the result again by its key
+  await new Promise((r) => requestAnimationFrame(r));
+  const again = (list?.isConnected && list.querySelector(`[data-key="${CSS.escape(key)}"]`)) || document.querySelector(`.match.picked[data-key="${CSS.escape(key)}"]`);
+  if (isPick || !again) {
+    // Picked: the match list folds down to your pick. Close and show it there.
+    current = again;
+    await close();
+    if (again) {
+      again.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "center" });
+      again.classList.add("flash");
+      setTimeout(() => again.classList.remove("flash"), 1700);
+    }
+    return;
+  }
+  current = again; // stay open; the button now says it's in the collection
+  showAction(again, !!again._viewer?.photo);
+  $("#vX").focus({ preventScroll: true });
+});
 
 // ---------- zoom animations ----------
 
@@ -234,7 +287,9 @@ dlg.addEventListener("cancel", (e) => {
   e.preventDefault(); // Escape: close with the animation
   close();
 });
-dlg.addEventListener("keydown", (e) => {
+// On the document, not the dialog: a button that just became disabled drops focus to the page.
+document.addEventListener("keydown", (e) => {
+  if (!dlg.open || e.target.closest?.("input, textarea")) return;
   if (e.key === "ArrowLeft") step(-1);
   if (e.key === "ArrowRight") step(1);
 });
