@@ -56,6 +56,14 @@ collection** (kept in this browser). Results already in your collection carry a
 green "In your collection" flag, in photo results and name search alike.
 Confidence is coloured green from 90%, orange from 75 to 89% and red below 75%.
 
+**Larger pictures:** tap any result's picture, in photo results, name search or
+My collection, to open it large. The viewer uses the biggest picture it can
+find. For a BrickLink figure it tries Brickset's large photo (only some figures
+have one), then BrickLink's picture, then Brickognize's thumbnail. Catalog
+figures use Rebrickable's 800 px photo, and parts show any extra angles
+Brickognize has. Your own photo shows alongside for comparison. Use the arrows,
+arrow keys or a swipe to step through the results in that list.
+
 **Parts:** choose what the photo shows first: Whole minifigure, Torso, Legs, Head,
 Hair & headgear, Accessory, or Other part. A part photo goes to Brickognize's
 parts recognizer (up to 50 look-alikes), and results are limited to that kind of
@@ -136,6 +144,7 @@ deployment, move the Claude call behind a small server.
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
 - `sources.js`: Brickognize client (figures and parts), catalog link builders, photo resizing and cropping
+- `viewer.js`: the large picture viewer
 - `collection.js`: the user's collection (on the device, or in the account when signed in) and the "already identified" check
 - `sync.js`, `firebase-config.js`, `vendor/firebase-13.4.0/`: sign-in and sync (Firebase compat SDK 13.4.0, same build as the Dive log)
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)

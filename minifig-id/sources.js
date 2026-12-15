@@ -44,6 +44,24 @@ export async function brickognizeSearch(blob, { what = "figs", topK = 30, minSco
   return { items, box };
 }
 
+/**
+ * Pictures for the large view of a figure or part.
+ * - `sources`: other pictures of the same view, tried together; the largest
+ *   one that loads wins. For a BrickLink figure: Brickset's large picture
+ *   (only some figures have one), BrickLink's own, then the result's picture.
+ * - `views`: different views of a part (Brickognize keeps a few angles).
+ */
+export function largerImages(c) {
+  const own = c.imageUrl ? [c.imageUrl] : [];
+  if (c.bricklinkId && (c.kind || "fig") === "fig") {
+    const id = encodeURIComponent(c.bricklinkId);
+    return { sources: [`https://images.brickset.com/minifigs/large/${id}.jpg`, bricklinkImage(c.bricklinkId), ...own], views: [] };
+  }
+  const m = c.imageUrl?.match(/^(https:\/\/storage\.googleapis\.com\/brickognize-static\/.+\/)0\.webp$/);
+  if (m) return { sources: own, views: [0, 1, 2, 3].map((n) => `${m[1]}${n}.webp`) };
+  return { sources: own, views: [] };
+}
+
 /** BrickLink's part category -> the app's part kind ("part" for anything else). */
 export function partKind(category = "") {
   const c = String(category);

@@ -3,6 +3,7 @@ import { searchCatalog, loadCatalog } from "./catalog.js";
 import { searchParts, loadParts, figuresWithPart, PART_KINDS } from "./parts.js";
 import { analyzeWithClaude, detectFigures, describeClaudeError } from "./claude.js";
 import * as collection from "./collection.js";
+import * as viewer from "./viewer.js";
 
 const $ = (sel) => document.querySelector(sel);
 const KEYS = { claude: "minifig.claudeKey", photoKind: "minifig.photoKind", nameKind: "minifig.nameKind" };
@@ -464,7 +465,7 @@ function appendFigs(g) {
   g.body.append(
     el("h4", { class: "subhead" }, "Minifigures with a torso like this"),
     el("p", { class: "hint" }, "Found by how the torso looks."),
-    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity" }))),
+    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity", photo: g.image.dataUrl }))),
   );
 }
 
@@ -473,7 +474,7 @@ function appendFigs(g) {
  * search) "Add to collection". Either way it is flagged when it's already in
  * the collection.
  */
-function card(c, { group = null, isTop = false, label = null } = {}) {
+function card(c, { group = null, isTop = false, label = null, photo = group?.image.dataUrl || null } = {}) {
   const id = c.bricklinkId || c.rebrickableId;
   const simLabel = label || (c.via === "torso" ? "Torso similarity" : "Photo similarity");
   const owned = collection.has(c);
@@ -522,8 +523,10 @@ function card(c, { group = null, isTop = false, label = null } = {}) {
     c.via === "torso" ? el("span", { class: "badge soft" }, "Similar torso") : null,
   ].filter(Boolean);
 
-  return el("article", { class: `match${isTop ? " top" : ""}${isPick ? " picked" : ""}${owned ? " owned" : ""}`, "data-key": c.key },
-    el("div", { class: "thumb" }, c.imageUrl ? el("img", { src: c.imageUrl, alt: c.name, loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", {}, "no picture")),
+  const thumb = el("button", { type: "button", class: "thumb", "aria-label": `Larger picture of ${c.name}` },
+    c.imageUrl ? el("img", { src: c.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", {}, "no picture"));
+  const node = el("article", { class: `match${isTop ? " top" : ""}${isPick ? " picked" : ""}${owned ? " owned" : ""}`, "data-key": c.key },
+    thumb,
     el("div", { class: "info" },
       badges.length ? el("div", { class: "badges" }, badges) : null,
       el("h4", {}, c.name),
@@ -537,6 +540,8 @@ function card(c, { group = null, isTop = false, label = null } = {}) {
     ),
     c.figCount ? figsButton(c) : null,
   );
+  viewer.attach(node, c, { photo, button: thumb });
+  return node;
 }
 
 /** A catalog part's "Used in N minifigures" list, opened on demand. */
@@ -709,17 +714,19 @@ function renderCollection() {
   saved.forEach((s) => {
     const rm = el("button", { type: "button", class: "remove", "aria-label": `Remove ${s.name}` }, "Remove");
     rm.addEventListener("click", () => collection.remove(s));
-    root.append(
-      el("div", { class: "saved-item" },
-        s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }),
+    const zoom = el("button", { type: "button", class: "zoom", "aria-label": `Larger picture of ${s.name}` },
+      s.imageUrl ? el("img", { src: s.imageUrl, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : el("span", { class: "noimg" }));
+    const item = el("div", { class: "saved-item" },
+        zoom,
         el("div", {},
           el("strong", {}, s.name),
           el("span", { class: "meta" }, [s.kind && s.kind !== "fig" ? "Part" : null, s.bricklinkId || s.rebrickableId, s.category].filter(Boolean).join(" · ")),
           el("span", { class: "links" }, ...linkList(catalogLinks(s))),
         ),
         rm,
-      ),
-    );
+      );
+    viewer.attach(item, s, { button: zoom });
+    root.append(item);
   });
 }
 collection.onChange(() => {

@@ -1,13 +1,13 @@
 // Minifig ID offline support. Bump VERSION whenever the app's files change.
-const VERSION = "minifig-v5";
+const VERSION = "minifig-v6";
 const IMAGES = "minifig-images-v1";
 const SHARED = "minifig-shared";
 const CORE = [
-  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js", "./parts.js", "./collection.js", "./sync.js",
+  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js", "./parts.js", "./viewer.js", "./collection.js", "./sync.js",
   "./manifest.webmanifest", "./vendor/anthropic-sdk-1.21.0.mjs",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
 ];
-const IMAGE_HOSTS = /(^|\.)(bricklink\.com|rebrickable\.com|brickognize\.com)$/;
+const IMAGE_HOSTS = /(^|\.)(bricklink\.com|rebrickable\.com|brickognize\.com|brickset\.com)$/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
