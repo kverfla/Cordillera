@@ -9,12 +9,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dive log">
 <script>
+// the app's files sit beside this page, so its address must end in "/" (".../dive-log/", not ".../dive-log")
+if (!window.claude && window.self === window.top && !/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
 // home-screen install files live beside this page on the website copy; skip them inside Claude
 if (!window.claude && window.self === window.top) document.write('<script src="firebase-config.js"><\/script><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">');
 </script>
 
 <title>Dive log</title>
-<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, import dives from a CSV file, and see every dive site on a drawn map of Florida. The website copy installs to a phone's home screen, works offline, and can sync between devices with a Google or email sign-in. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
+<meta name="claude:search" content="A scuba diving logbook app with a quick log form for the few numbers a basic dive computer shows, and a full form for every dive: date, site, max and average depth, bottom time, surface interval, gas and tank pressures, water temperature, visibility, gear, buddy and notes. Dives appear as depth bars hanging from the waterline, with lifetime totals, search, a dive profile and air consumption for each dive. You can speak a dive aloud to fill the form, import dives from a CSV file, and see every dive site on a drawn map of Florida. The website copy installs to a phone's home screen, works offline, and can sync between devices with a Google or email sign-in. Suggests well-known South Florida reefs, wrecks and Florida springs as you type a site. Sites show a photo where a free one exists, and link to wreck and spring photo pages. Ocean-blue design with metric or imperial units, like a paper dive logbook or a dive computer log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -110,10 +112,13 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 #map .dot{cursor:pointer}
 #map .dot circle{fill:var(--coral);stroke:#fff}
 #map .dot.sel circle{fill:var(--sea)}
+#map .dot.town circle{stroke-dasharray:3 2}
 #map .dot text{fill:#fff;font-weight:600;font-family:Lexend,system-ui,sans-serif;pointer-events:none}
 #map [data-site]:focus-visible{outline:none;stroke:var(--ink)}
 #mapInfo{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;align-self:start}
 #mapInfo h3{font-size:20px}
+.smedia{margin:0 0 12px}.smedia figure{margin:0 0 6px}.smedia img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:12px;background:var(--line)}
+.smedia figcaption{font-size:13px;color:var(--mute);margin-top:4px}.smedia a{color:inherit}.smedia .ww{display:inline-block;font-weight:600;padding:6px 0;color:var(--coralink)}
 .mlist{display:grid;gap:6px}
 .mrow{text-align:left;font-weight:400;padding:8px 12px;display:block;width:100%}
 #mapOff{grid-column:1/-1;margin:0}
@@ -339,8 +344,8 @@ const SITES = Object.entries({
   DT: ['Windjammer wreck (Avanti)', 'Fort Jefferson moat wall'],
   BI: ['Fowey Rocks', 'Mandalay wreck', 'Erl King wreck', 'Long Reef', 'Triumph Reef'],
   MI: ['Neptune Memorial Reef', 'Orion wreck', 'Doc DeMilly wreck', 'Ultra Freeze wreck', 'Blue Fire wreck', 'Biscayne wreck', 'Emerald Reef'],
-  BR: ['Mercedes I wreck', 'Rodeo 25 wreck', 'Jim Atria wreck', 'Tenneco Towers', 'Datura Avenue shore dive (Lauderdale-by-the-Sea)', 'Qualifier 105 wreck'],
-  PO: ['SS Copenhagen wreck', 'Lady Luck wreck', 'Caicos Express wreck', 'Ancient Mariner wreck', 'Hillsboro Ledge'],
+  BR: ['Mercedes I wreck', 'Jim Atria wreck', 'Tenneco Towers', 'Datura Avenue shore dive (Lauderdale-by-the-Sea)', 'Qualifier 105 wreck'],
+  PO: ['SS Copenhagen wreck', 'Rodeo 25 wreck', 'Lady Luck wreck', 'Caicos Express wreck', 'Ancient Mariner wreck', 'Hillsboro Ledge'],
   BO: ['Hydro Atlantic wreck', 'Sea Emperor wreck'],
   DB: ['Delray wreck (Inchulva)', 'Lofthus wreck', 'Ana Cecilia wreck', 'Castor wreck'],
   PB: ['Breakers Reef', "Paul's Reef", 'Shark Canyon'],
@@ -390,7 +395,254 @@ const COORDS = {
   'Blue Spring State Park': [28.947, -81.340], "Eagle's Nest Sink": [28.560, -82.470],
   'Vortex Spring': [30.770, -85.948], 'Morrison Springs': [30.658, -85.904], 'Jackson Blue Spring': [30.790, -85.140], "Merritt's Mill Pond": [30.780, -85.170], 'Cypress Spring': [30.658, -85.684]
 };
-const siteArea = name => (SITES.find(x => x[0].toLowerCase() === String(name || '').trim().toLowerCase()) || [])[1];
+
+/* ---------- more sites, from the owner's own dive history ---------- */
+// [name, area, lat, long, 't' when pinned at the town because the exact spot isn't known]
+const MORE = [
+  // Miami, Miami Beach, Biscayne
+  ['The Tubes (Miami)', 'Miami', 25.690, -80.095, 't'], ['Dinner Key Marina', 'Miami', 25.727, -80.232],
+  ['Sheri-Lyn wreck', 'Key Biscayne, Miami', 25.668167, -80.070383], ['Tarpon Keurkian (Miami)', 'Miami', 25.715, -80.088, 't'],
+  ['Star Reef (Miami)', 'Miami', 25.680, -80.100, 't'], ["Belcher's Barge (Miami)", 'Miami', 25.696833, -80.088],
+  ['Unknown wreck (Miami)', 'Miami', 25.720, -80.090, 't'], ['South Beach (Miami Beach)', 'Miami Beach', 25.775, -80.128],
+  ['90th Street (Surfside)', 'Miami Beach / Surfside', 25.877, -80.120], ['Beach (Bay Harbor Islands)', 'Miami Beach / Surfside', 25.887, -80.119],
+  ['Lake (North Bay Village)', 'Miami', 25.846, -80.153, 't'],
+  ['Sand Spit (Biscayne NP)', AREAS.BI, 25.460, -80.120, 't'], ['Unknown reef (Biscayne NP)', AREAS.BI, 25.500, -80.110, 't'],
+  // Dania Beach, Hollywood, Fort Lauderdale
+  ['Barracuda Reef (Dania)', 'Dania Beach / Hollywood', 26.050, -80.103, 't'], ['Erojacks Reef (Dania)', 'Dania Beach / Hollywood', 26.060, -80.100, 't'],
+  ['Hammerhead Reef', AREAS.BR, 26.0875, -80.0861], ['John U. Lloyd Beach (Dania)', 'Dania Beach / Hollywood', 26.080, -80.108],
+  ['Dania Beach / Seafair', 'Dania Beach / Hollywood', 26.052, -80.112], ['Cody Street (Hollywood)', 'Dania Beach / Hollywood', 26.030, -80.113, 't'],
+  ['Green Street (Hollywood)', 'Dania Beach / Hollywood', 26.022, -80.114, 't'], ['Johnson Street (Hollywood)', 'Dania Beach / Hollywood', 26.011, -80.116],
+  ['Diplomat (Hollywood)', 'Dania Beach / Hollywood', 25.995, -80.117], ['Red Grouper Reef (Hollywood)', 'Dania Beach / Hollywood', 26.005, -80.100, 't'],
+  ['Lake (Davie)', 'Davie / Cooper City', 26.063, -80.233, 't'], ['Lake (Cooper City)', 'Davie / Cooper City', 26.057, -80.272, 't'],
+  ['Commercial Blvd (Lauderdale-by-the-Sea)', AREAS.BR, 26.189, -80.094], ['Spotfin Reef (Fort Lauderdale)', AREAS.BR, 26.098, -80.08417],
+  // Pompano
+  ['Jay Scutti wreck', AREAS.PO, 26.158667, -80.079333], ['Miller Lite wreck', AREAS.PO, 26.206567, -80.045817], ['Rebel wreck', AREAS.PO, 26.170883, -80.0722],
+  ['Edmund Fitzgerald wreck (Pompano)', AREAS.PO, 26.240, -80.068, 't'], ["Mark's Ledge (Pompano)", AREAS.PO, 26.19825, -80.070733],
+  ['Mariner II barge', AREAS.PO, 26.235167, -80.06345], ['Pompano Drop-off', AREAS.PO, 26.217233, -80.0838],
+  // Keys and Tortugas
+  ['North North Dry Rocks', AREAS.KL, 25.137, -80.290], ["Tom's Ledge (Tavernier)", AREAS.KL, 24.975, -80.430, 't'],
+  ['Reef near Fort Jefferson', AREAS.DT, 24.635, -82.865, 't'],
+  // springs and caves
+  ['Ginnie Springs', AREAS.HS, 29.836, -82.700], ['Ichetucknee Springs', AREAS.FW, 29.984, -82.762],
+  ['Cow Spring', AREAS.LU, 30.106298, -83.11244], ['Peacock Springs – Peacock II', AREAS.LU, 30.124, -83.134], ['Peacock Springs – Peacock III', AREAS.LU, 30.125, -83.136],
+  ['Edwards Spring', 'Live Oak / Suwannee, Florida springs', 30.384466, -83.172505], ['Falmouth Spring', 'Live Oak / Suwannee, Florida springs', 30.361, -83.135],
+  ['Emerald Sink', 'Leon Sinks / Tallahassee, Florida springs', 30.320, -84.290, 't'], ['Cheryl Sink', 'Leon Sinks / Tallahassee, Florida springs', 30.317, -84.285, 't'],
+  ['Cheryl to Emerald traverse', 'Leon Sinks / Tallahassee, Florida springs', 30.318, -84.288, 't'],
+  ['Mole Sewers', 'Gainesville, Florida springs', 29.700, -82.420, 't'],
+  ['Three Sisters Springs (Crystal River)', AREAS.CR, 28.888, -82.589], ["Idiot's Delight (Kings Bay)", AREAS.CR, 28.887953, -82.589453],
+  ['Catfish Spring (Kings Bay)', AREAS.CR, 28.898, -82.599], ['Vulture Island (Kings Bay)', AREAS.CR, 28.880, -82.600, 't'],
+  ['Weeki Wachee Spring', 'Weeki Wachee / Bayport, Florida springs', 28.517, -82.573], ['Hospital Hole', 'Weeki Wachee / Bayport, Florida springs', 28.53055, -82.623617],
+  ['Salt Spring (Bayport)', 'Weeki Wachee / Bayport, Florida springs', 28.546106, -82.619267],
+  ["Ward's Sink", 'Pasco County, Florida springs', 28.39423, -82.56248], ['Arch Sink', 'Pasco County, Florida springs', 28.425483, -82.578909],
+  ['3 Sister Springs (Chassahowitzka)', 'Chassahowitzka, Florida springs', 28.715408, -82.576313], ['Crab Creek Spring', 'Chassahowitzka, Florida springs', 28.717114, -82.576045],
+  ["Devil's Punch Bowl (Chassahowitzka)", 'Chassahowitzka, Florida springs', 28.7154, -82.57622],
+  ['Silver Glen Springs', 'Ocala National Forest, Florida springs', 29.245, -81.643], ['Juniper Springs', 'Ocala National Forest, Florida springs', 29.183, -81.712],
+  ['Salt Springs (Ocala NF)', 'Ocala National Forest, Florida springs', 29.351, -81.733],
+  ['Rock Springs (Kelly Park)', 'Apopka, Florida springs', 28.756, -81.502], ['Wekiwa Springs', 'Apopka, Florida springs', 28.712, -81.460],
+  ['Apopka Blue Sink', 'Apopka, Florida springs', 28.75168, -81.52081],
+  // Broward artificial-reef wrecks (positions from WreckWiki, Broward County program)
+  ['Noula Express wreck', AREAS.PO, 26.3214, -80.05755], ["Pennel's Reef", AREAS.PO, 26.319667, -80.068], ['Rapa Nui barge', AREAS.PO, 26.316783, -80.062],
+  ['C-Note wreck', AREAS.PO, 26.301683, -80.061567], ['Chuck-A-Luck wreck', AREAS.PO, 26.301467, -80.0614], ['Berry Patch tug', AREAS.PO, 26.301383, -80.061717],
+  ['Qualman Barge (Pompano)', AREAS.PO, 26.299617, -80.061817], ['Johnny Morris wreck (Sucre)', AREAS.PO, 26.239717, -80.05685], ['Buddy Merrit barge', AREAS.PO, 26.23595, -80.046967],
+  ["Papa's wreck", AREAS.PO, 26.235033, -80.056383], ['Union Express wreck (Mariner I)', AREAS.PO, 26.234567, -80.064483], ['Dewitt Clinton wreck', AREAS.PO, 26.234267, -80.0611],
+  ['Okinawa tug', AREAS.PO, 26.233517, -80.070167], ['RBJ wreck (Ronald B. Johnson)', AREAS.PO, 26.231333, -80.057417], ['Corey N Chris wreck', AREAS.PO, 26.23105, -80.0572],
+  ['Jay Dorman wreck', AREAS.PO, 26.230983, -80.067117], ['Alpha wreck', AREAS.PO, 26.23095, -80.067117], ['Captain Dan wreck', AREAS.PO, 26.23095, -80.066],
+  ['RSB-1 wreck', AREAS.PO, 26.227367, -80.064933], ['Renegade wreck', AREAS.PO, 26.222667, -80.060333], ['Mariner II tug (Mary St. Phillip)', AREAS.PO, 26.22255, -80.05315],
+  ['Lowrance wreck', AREAS.PO, 26.220033, -80.060667], ['Imor wreck', AREAS.PO, 26.217467, -80.062667], ['Guy Harvey wreck', AREAS.PO, 26.210783, -80.065733],
+  ['Bud Krohn wreck (Agro Trader)', AREAS.BR, 26.182083, -80.050633], ['Mako boat molds', AREAS.BR, 26.18175, -80.045667], ['Florida League of Anglers wreck', AREAS.BR, 26.169167, -80.056],
+  ['Peter B. McAllister tug', AREAS.BR, 26.16915, -80.078633], ['Bruce Mueller wreck', AREAS.BR, 26.1686, -80.078433], ['Corky Micco wreck', AREAS.BR, 26.168083, -80.078483],
+  ['Merci Jesus wreck', AREAS.BR, 26.160583, -80.079117], ['Ken Vitale wreck (Tracy)', AREAS.BR, 26.159317, -80.079383], ['Salvager III wreck', AREAS.BR, 26.153283, -80.080517],
+  ['Robert Edmister wreck', AREAS.BR, 26.153217, -80.080617], ['Wendy Rossheim wreck', AREAS.BR, 26.15305, -80.080333], ['Bill Boyd wreck', AREAS.BR, 26.151467, -80.064033],
+  ['Trio Bravo wreck', AREAS.BR, 26.14545, -80.07155], ['Bulk Trader wreck', AREAS.BR, 26.1435, -80.063917], ['DNR Barges', AREAS.BR, 26.142617, -80.077283],
+  ['C-1 Reef (Sheridan Express)', AREAS.BR, 26.136767, -80.082783], ['Pipe and Pontoon reef', AREAS.BR, 26.135083, -80.079767], ['Hog Heaven barge', AREAS.BR, 26.135033, -80.079767],
+  ['Powell Barge', AREAS.BR, 26.131467, -80.057417], ['Spaghetti Barge', AREAS.BR, 26.129333, -80.070333], ['Great Lakes reef', AREAS.BR, 26.128167, -80.065167],
+  ['Monomoy wreck', AREAS.BR, 26.125333, -80.0725], ['Qualmann Barge (Fort Lauderdale)', AREAS.BR, 26.117633, -80.055617], ['Tracor Navy Drydock', AREAS.BR, 26.11275, -80.07055],
+  ['Grady Barges', AREAS.BR, 26.112733, -80.070467], ['Duzaway houseboat', AREAS.BR, 26.111283, -80.061933], ['Moonshot wreck (River Bend)', AREAS.BR, 26.110683, -80.063833],
+  ['Osborne Reef', AREAS.BR, 26.107483, -80.064933], ['Marriott Reef (DC-4)', AREAS.BR, 26.091317, -80.065767], ['Te Amo wreck', AREAS.BR, 26.08645, -80.053517],
+  ["Joe's Nightmare barge", AREAS.BR, 26.070417, -80.070417], ['Curry Reef II', 'Dania Beach / Hollywood', 26.0108, -80.093433], ['Grady Hopper Barge', 'Dania Beach / Hollywood', 26.01025, -80.094067],
+  ['Emmi Boggs barge', 'Dania Beach / Hollywood', 26.0101, -80.093617], ['Miss Dania Beach wreck', 'Dania Beach / Hollywood', 26.010083, -80.0917], ['Summerfield sailboats', 'Dania Beach / Hollywood', 26.010017, -80.093317],
+  ['Dantor wreck', 'Dania Beach / Hollywood', 26.009833, -80.083167], ["Captain Dede's sailboat", 'Dania Beach / Hollywood', 26.009583, -80.093183], ['Donald G. McAllister tug', 'Dania Beach / Hollywood', 26.009133, -80.09275],
+  ['Anglers Avenue Marine sailboat', 'Dania Beach / Hollywood', 26.0083, -80.092917], ['Curry Reef I', 'Dania Beach / Hollywood', 26.0081, -80.093433], ['Hollywood Barges reef', 'Dania Beach / Hollywood', 26.00765, -80.093717],
+  ['Eben-Ezer II wreck', 'Dania Beach / Hollywood', 26.006633, -80.09315],
+  // Miami-Dade artificial-reef wrecks (positions from WreckWiki, Miami-Dade County program)
+  ['Tenneco Towers (deep)', 'Miami Beach', 25.9815, -80.079967], ['Cruz Del Sur wreck', 'Miami Beach', 25.96935, -80.076983], ['Miami Beach Seawall Barge', 'Miami Beach', 25.948983, -80.12855],
+  ['Dumfounding Bay Reef', 'Miami Beach', 25.948583, -80.1297], ['Catharina tug', 'Miami Beach', 25.915717, -80.0754], ['Narwal wreck', 'Miami Beach', 25.910667, -80.084167],
+  ['Conception wreck', 'Miami Beach', 25.909367, -80.08995], ['Carmen tug', 'Miami Beach', 25.908883, -80.090617], ['White Coast tug', 'Miami Beach', 25.908767, -80.0901],
+  ['C-One tug', 'Miami Beach', 25.908717, -80.0901], ['Timothy Allen Reed Reef', 'Miami Beach', 25.9084, -80.090467], ['Shark tug', 'Miami Beach', 25.907933, -80.07645],
+  ['Rossmerry wreck', 'Miami Beach', 25.904217, -80.07705], ['O.L. Bodenhamer wreck', 'Miami Beach', 25.8979, -80.0718], ['Andro wreck', 'Miami Beach', 25.8937, -80.085433],
+  ['Lotus wreck', 'Miami Beach', 25.849283, -80.07745], ['Pimelious wreck', 'Miami Beach', 25.835967, -80.082067], ['San Raphael wreck', 'Miami Beach', 25.8302, -80.068067],
+  ['Walke Q wreck', 'Miami Beach', 25.8261, -80.081667], ['Water Tower Reef (Miami)', 'Miami Beach', 25.82505, -80.080533], ['Steel Deck Barge (Miami)', 'Miami Beach', 25.822667, -80.084383],
+  ['Betek AR Pen wreck', 'Miami Beach', 25.82255, -80.085217], ['St. Henry Express wreck', 'Miami Beach', 25.822017, -80.084983], ['Deep Freeze wreck', 'Miami Beach', 25.821717, -80.082533],
+  ['Tortuga wreck', 'Miami Beach', 25.8209, -80.084767], ['Gimrock Atlas Recycling Barge', 'Miami Beach', 25.820417, -80.084417], ['Raychel wreck', 'Miami Beach', 25.8202, -80.079383],
+  ['Pascagoula barge', 'Miami Beach', 25.818667, -80.081617], ['Cleve Jones wreck (Jupiter Star)', 'Miami Beach', 25.81625, -80.0815], ['Larson Barge (Biscayne Bay)', 'Miami Beach', 25.814983, -80.17115],
+  ['Met Wreck Barge (Biscayne Bay)', 'Miami Beach', 25.814, -80.163833], ['John C. Koppin Memorial barge', 'Miami Beach', 25.813667, -80.091167], ['Miss Karline wreck', 'Miami Beach', 25.81285, -80.089083],
+  ['Larsen Barge', 'Miami Beach', 25.8117, -80.090867], ['Army Tanks (Miami)', 'Miami Beach', 25.811333, -80.091333], ['Radio Towers reef (Miami)', 'Miami Beach', 25.8113, -80.08975],
+  ['Matthew Lawrence Memorial Reef', 'Miami Beach', 25.811, -80.089833], ['Minesweeper wreck (Miami)', 'Miami Beach', 25.80675, -80.0529], ['Hopper Barge (Miami Beach)', 'Miami Beach', 25.8048, -80.075917],
+  ['Patricia tug', 'Miami Beach', 25.804617, -80.078], ['West End wreck', 'Miami Beach', 25.7909, -80.049117], ['Fire Boat wreck (Miami)', 'Miami Beach', 25.785383, -80.0366],
+  ['LCI landing craft (Miami)', 'Miami Beach', 25.784483, -80.049883], ['African Queen wreck', 'Miami Beach', 25.780067, -80.075533], ['Ostwind wreck', 'Miami Beach', 25.779783, -80.056833],
+  ['Pontoon Dry Docks (Miami)', 'Miami Beach', 25.778083, -80.0441], ["Leon's Barge", 'Miami Beach', 25.778033, -80.072867], ['Esjoo wreck', 'Miami Beach', 25.77735, -80.071983],
+  ['Coquina wreck', 'Miami Beach', 25.775983, -80.074067], ['Lands End and Mary Ann I wrecks', 'Miami Beach', 25.77595, -80.074067], ["Billy's Barge", 'Miami Beach', 25.774033, -80.07285],
+  ['Shamrock wreck', 'Miami Beach', 25.773433, -80.073383], ['Captain Harry wreck (Lady Philomise)', AREAS.MI, 25.73005, -80.084967], ['Spirit of Hemingway wreck', AREAS.MI, 25.709533, -80.075333],
+  ['Mary Star of the Sea wreck', AREAS.MI, 25.709133, -80.07515], ['Augie Ferrigno wreck (Rex Bear)', AREAS.MI, 25.708033, -80.077217], ['Gimrock Barges', AREAS.MI, 25.707283, -80.081167],
+  ['Gimrock 504 Barge', AREAS.MI, 25.707, -80.075], ['Bunnell Barge', AREAS.MI, 25.7063, -80.083333], ['Proteus wreck', AREAS.MI, 25.705467, -80.087333],
+  ['Dema Trader wreck', AREAS.MI, 25.703633, -80.086917], ['Rio Miami tug', AREAS.MI, 25.702767, -80.0872], ['Miami River Barge (ZT 202)', AREAS.MI, 25.702433, -80.085033],
+  ['Paraiso wreck', AREAS.MI, 25.701533, -80.0873], ['Princess Britney wreck', AREAS.MI, 25.700483, -80.086833], ['Tacoma wreck', AREAS.MI, 25.700167, -80.08445],
+  ['Star Trek wreck', AREAS.MI, 25.700033, -80.07755], ['Brandywine wreck', AREAS.MI, 25.699833, -80.082533], ['Belzona Barge', AREAS.MI, 25.699633, -80.089467],
+  ['Etoile De Mer wreck', AREAS.MI, 25.6995, -80.083167], ['Miguana wreck', AREAS.MI, 25.699383, -80.0827], ['Spirit of Miami 727 (Miami)', AREAS.MI, 25.698, -80.087],
+  ['Hav Parker III Barge', AREAS.MI, 25.697, -80.087217], ['Belzona II tug', AREAS.MI, 25.695967, -80.087667], ['Belzona I tug', AREAS.MI, 25.695833, -80.087],
+  ['Belzona III tug', AREAS.MI, 25.695833, -80.087333], ['Lady Free schooner', AREAS.MI, 25.690833, -80.078833], ['Miss Lucy tug', AREAS.MI, 25.688883, -80.076217],
+  ['Mystic Isle wreck', AREAS.MI, 25.687933, -80.067467], ['Arida wreck', AREAS.MI, 25.680517, -80.070817], ['Miracles Express wreck', AREAS.MI, 25.6699, -80.072633],
+  ['100-foot barge (Key Biscayne)', AREAS.MI, 25.6691, -80.070267], ['Houseboat (Key Biscayne, deep)', AREAS.MI, 25.669067, -80.070267], ['Lakeland wreck', AREAS.MI, 25.667783, -80.0835],
+  ['John Maydak Memorial Reef', AREAS.MI, 25.6651, -80.070283], ['South Seas wreck', AREAS.MI, 25.665067, -80.070283], ['Big Lou wreck', AREAS.MI, 25.663033, -80.071517],
+  ['Moby One wreck', AREAS.MI, 25.6232, -80.0894], ['Tarpoon wreck', AREAS.MI, 25.621933, -80.091], ['Hopper Barge (south Key Biscayne)', AREAS.MI, 25.619117, -80.0838],
+  ["St. Anne d'Auray wreck", AREAS.MI, 25.6177, -80.090517], ['Railroad Barge', AREAS.MI, 25.5507, -80.085883], ['Pioneer One wreck', AREAS.MI, 25.531983, -80.0839],
+  ['Sir Scott wreck', AREAS.MI, 25.529817, -80.087383], ['Almirante wreck', AREAS.MI, 25.416, -80.118], ['Belcher Barge South (deep)', AREAS.MI, 25.412917, -80.1191],
+  ['Santa Rita wreck', AREAS.MI, 25.387517, -80.092333], ['Scott Mason-Chaite wreck', AREAS.MI, 25.384767, -80.1183], ['Berry Patch wreck (Miami)', AREAS.MI, 25.368883, -80.130217],
+  ['F-4 Jet Fighters (Miami)', AREAS.MI, 25.3675, -80.126933], ["Hugo's April Fool wreck", AREAS.MI, 25.367117, -80.130383],
+  // beyond Florida
+  ['Bimini Barge', 'Bimini, Bahamas', 25.700, -79.320, 't'], ['Sapona wreck', 'Bimini, Bahamas', 25.646, -79.296], ['Turtle Rocks (Bimini)', 'Bimini, Bahamas', 25.690, -79.300, 't'],
+  ['Turtle Rocks North (Bimini)', 'Bimini, Bahamas', 25.700, -79.300, 't'], ['WWII Submarine (Bimini)', 'Bimini, Bahamas', 25.680, -79.310, 't'],
+  ['Cat Cay Wall', 'Bimini, Bahamas', 25.550, -79.290, 't'],
+  ['Tiara Reef', 'Cayman Brac, Cayman Islands', 19.690, -79.880, 't'], ['Radar Reef', 'Cayman Brac, Cayman Islands', 19.700, -79.870, 't'],
+  ['Anchor Wall', 'Cayman Brac, Cayman Islands', 19.690, -79.890, 't'], ['Snapper Reef', 'Cayman Brac, Cayman Islands', 19.700, -79.860, 't'],
+  ['Reef (Cayman Brac)', 'Cayman Brac, Cayman Islands', 19.700, -79.880, 't'],
+  ['Palominito', 'Puerto Rico', 18.333, -65.567, 't'], ['Palominito (North)', 'Puerto Rico', 18.338, -65.567, 't'],
+  ['Fuentona de Muriel', 'Soria, Spain', 41.730, -2.860, 't']
+];
+for (const [n, a, la, lo] of MORE) { SITES.push([n, a]); COORDS[n] = [la, lo]; }
+const FIXPOS = [['Biscayne wreck', 25.704383, -80.088367], ['Blue Fire wreck', 25.566617, -80.090517], ['Doc DeMilly wreck', 25.367717, -80.13135], ['Neptune Memorial Reef', 25.700583, -80.089967], ['Orion wreck', 25.691, -80.086333], ['Tenneco Towers', 25.982533, -80.085], ['Ultra Freeze wreck', 25.629017, -80.086917], ['Ancient Mariner wreck', 26.302017, -80.06215], ['Caicos Express wreck', 26.208367, -80.06105], ['Hydro Atlantic wreck', 26.325, -80.050717], ['Jim Atria wreck', 26.1645, -80.070417], ['Lady Luck wreck', 26.230117, -80.06345], ['Mercedes I wreck', 26.156167, -80.075217], ['Rodeo 25 wreck', 26.2313, -80.06355]];
+for (const [n, la, lo] of FIXPOS) COORDS[n] = [la, lo];
+const TOWN = new Set(MORE.filter(m => m[4]).map(m => m[0]));
+
+// other spellings of known sites; a third item limits it to logs whose location matches
+const sn = v => String(v || '').toLowerCase().replace(/\/\s*ean\b/g, '').replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const ALIASES = [
+  // Miami-Dade wrecks: other names
+  ['african queen', 'African Queen wreck'], ['almirante', 'Almirante wreck'], ['andro', 'Andro wreck'], ['arida', 'Arida wreck'], ['augie ferignno rex bear', 'Augie Ferrigno wreck (Rex Bear)'],
+  ['rex bear', 'Augie Ferrigno wreck (Rex Bear)'], ['augie ferrigno', 'Augie Ferrigno wreck (Rex Bear)'], ['augie ferignno', 'Augie Ferrigno wreck (Rex Bear)'], ['barge', '100-foot barge (Key Biscayne)'], ['belcher barge', "Belcher's Barge (Miami)"], ['belcher barge south', 'Belcher Barge South (deep)'],
+  ['belchers barge', "Belcher's Barge (Miami)"], ['belzona i', 'Belzona I tug'], ['belzona 1', 'Belzona I tug'], ['belzona one', 'Belzona I tug'], ['belzona ii', 'Belzona II tug'],
+  ['belzona 2', 'Belzona II tug'], ['belzona two', 'Belzona II tug'], ['belzona iii', 'Belzona III tug'], ['belzona 3', 'Belzona III tug'], ['belzona three', 'Belzona III tug'],
+  ['berry patch', 'Berry Patch wreck (Miami)'], ['betek ar pen', 'Betek AR Pen wreck'], ['big lou', 'Big Lou wreck'], ['biscayne', 'Biscayne wreck'], ['blue fire', 'Blue Fire wreck'],
+  ['brandywine', 'Brandywine wreck'], ['c one', 'C-One tug'], ['c1 tug', 'C-One tug'], ['captain harry formerly lady philomise', 'Captain Harry wreck (Lady Philomise)'], ['captain harry', 'Captain Harry wreck (Lady Philomise)'],
+  ['lady philomise', 'Captain Harry wreck (Lady Philomise)'], ['carmen', 'Carmen tug'], ['conception', 'Conception wreck'], ['coquina', 'Coquina wreck'], ['cruz del sur', 'Cruz Del Sur wreck'],
+  ['deep freeze', 'Deep Freeze wreck'], ['dema trader', 'Dema Trader wreck'], ['doc de milly', 'Doc DeMilly wreck'], ['dumfounding bay reef vessel', 'Dumfounding Bay Reef'], ['esjoo', 'Esjoo wreck'],
+  ['etoile de mer', 'Etoile De Mer wreck'], ['fire boat', 'Fire Boat wreck (Miami)'], ['fireboat', 'Fire Boat wreck (Miami)'], ['atlas recycling barge', 'Gimrock Atlas Recycling Barge'], ['hopper barge', 'Hopper Barge (Miami Beach)'],
+  ['house boat', 'Houseboat (Key Biscayne, deep)'], ['hugos april fool', "Hugo's April Fool wreck"], ['april fool', "Hugo's April Fool wreck"], ['jet fighters', 'F-4 Jet Fighters (Miami)'], ['f4 jets', 'F-4 Jet Fighters (Miami)'],
+  ['f 4 jets', 'F-4 Jet Fighters (Miami)'], ['john c koppin memorial', 'John C. Koppin Memorial barge'], ['koppin', 'John C. Koppin Memorial barge'], ['maydak', 'John Maydak Memorial Reef'], ['jupiter star cleve jones', 'Cleve Jones wreck (Jupiter Star)'],
+  ['jupiter star', 'Cleve Jones wreck (Jupiter Star)'], ['cleve jones', 'Cleve Jones wreck (Jupiter Star)'], ['lady free', 'Lady Free schooner'], ['lakeland', 'Lakeland wreck'], ['landing craft lci', 'LCI landing craft (Miami)'],
+  ['lci', 'LCI landing craft (Miami)'], ['landing craft', 'LCI landing craft (Miami)'], ['lands end and the mary ann i', 'Lands End and Mary Ann I wrecks'], ['lands end', 'Lands End and Mary Ann I wrecks'], ['mary ann', 'Lands End and Mary Ann I wrecks'],
+  ['larson barge', 'Larson Barge (Biscayne Bay)'], ['lotus', 'Lotus wreck'], ['m v catharina', 'Catharina tug'], ['mv catharina', 'Catharina tug'], ['catharina', 'Catharina tug'],
+  ['m v shark', 'Shark tug'], ['mv shark', 'Shark tug'], ['mary star of the sea', 'Mary Star of the Sea wreck'], ['mary star', 'Mary Star of the Sea wreck'], ['matthew lawerance memorial reef', 'Matthew Lawrence Memorial Reef'],
+  ['matthew lawerance', 'Matthew Lawrence Memorial Reef'], ['met wreck barge', 'Met Wreck Barge (Biscayne Bay)'], ['met wreck', 'Met Wreck Barge (Biscayne Bay)'], ['miami river barge', 'Miami River Barge (ZT 202)'], ['zt 202', 'Miami River Barge (ZT 202)'],
+  ['miguana', 'Miguana wreck'], ['mine sweeper', 'Minesweeper wreck (Miami)'], ['miracles express', 'Miracles Express wreck'], ['miss karlline karleen', 'Miss Karline wreck'], ['miss karlline', 'Miss Karline wreck'],
+  ['miss karleen', 'Miss Karline wreck'], ['miss lucy', 'Miss Lucy tug'], ['moby one', 'Moby One wreck'], ['mystic isle', 'Mystic Isle wreck'], ['narwal', 'Narwal wreck'],
+  ['neptune reef', 'Neptune Memorial Reef'], ['o l bodenhamer', 'O.L. Bodenhamer wreck'], ['bodenhamer', 'O.L. Bodenhamer wreck'], ['ol bodenhamer', 'O.L. Bodenhamer wreck'], ['orion', 'Orion wreck'],
+  ['ostwind', 'Ostwind wreck'], ['paraiso', 'Paraiso wreck'], ['pascagoula', 'Pascagoula barge'], ['patricia', 'Patricia tug'], ['pimelious', 'Pimelious wreck'],
+  ['pioneer one', 'Pioneer One wreck'], ['pontoon dry docks', 'Pontoon Dry Docks (Miami)'], ['princess britney', 'Princess Britney wreck'], ['proteus', 'Proteus wreck'], ['radio towers', 'Radio Towers reef (Miami)'],
+  ['raychel', 'Raychel wreck'], ['rio miami', 'Rio Miami tug'], ['rossmerry', 'Rossmerry wreck'], ['san raphael', 'San Raphael wreck'], ['santa rita', 'Santa Rita wreck'],
+  ['scott mason chaite', 'Scott Mason-Chaite wreck'], ['shamrock', 'Shamrock wreck'], ['sheri lyn', 'Sheri-Lyn wreck'], ['sir scott', 'Sir Scott wreck'], ['south seas', 'South Seas wreck'],
+  ['spirt of hemingway boat', 'Spirit of Hemingway wreck'], ['spirit of hemingway', 'Spirit of Hemingway wreck'], ['spirt of hemingway', 'Spirit of Hemingway wreck'], ['spirt of miami airplane', 'Spirit of Miami 727 (Miami)'], ['spirit of miami', 'Spirit of Miami 727 (Miami)'],
+  ['727', 'Spirit of Miami 727 (Miami)'], ['boeing 727', 'Spirit of Miami 727 (Miami)'], ['spirt of miami', 'Spirit of Miami 727 (Miami)'], ['st henry express', 'St. Henry Express wreck'], ['st anne d auray', "St. Anne d'Auray wreck"],
+  ['st anne dauray', "St. Anne d'Auray wreck"], ['saint anne d auray', "St. Anne d'Auray wreck"], ['st anne', "St. Anne d'Auray wreck"], ['star trek', 'Star Trek wreck'], ['steel deck barge', 'Steel Deck Barge (Miami)'],
+  ['tacoma', 'Tacoma wreck'], ['tarpoon', 'Tarpoon wreck'], ['tenneco deep', 'Tenneco Towers (deep)'], ['tenneco towers shallow', 'Tenneco Towers'], ['tenneco shallow', 'Tenneco Towers'],
+  ['tenneco', 'Tenneco Towers'], ['tortuga', 'Tortuga wreck'], ['us army tanks', 'Army Tanks (Miami)'], ['army tanks', 'Army Tanks (Miami)'], ['ultra freeze', 'Ultra Freeze wreck'],
+  ['walke q', 'Walke Q wreck'], ['water tower reef', 'Water Tower Reef (Miami)'], ['water tower', 'Water Tower Reef (Miami)'], ['west end', 'West End wreck'], ['white coast', 'White Coast tug'],
+  ['berry patch', 'Berry Patch wreck (Miami)', /miami|key biscayne/], ['berry patch', 'Berry Patch tug', /^(?!.*(miami|biscayne))/],
+  // Broward wrecks: other names
+  ['agro trader bud krohn', 'Bud Krohn wreck (Agro Trader)'], ['agro trader', 'Bud Krohn wreck (Agro Trader)'], ['argo trader', 'Bud Krohn wreck (Agro Trader)'], ['bud krohn', 'Bud Krohn wreck (Agro Trader)'], ['alpha', 'Alpha wreck'],
+  ['ancient mariner', 'Ancient Mariner wreck'], ['nemesis', 'Ancient Mariner wreck'], ['anglers avenue marine', 'Anglers Avenue Marine sailboat'], ['berry patch', 'Berry Patch tug'], ['bill boyd', 'Bill Boyd wreck'],
+  ['bruce mueller', 'Bruce Mueller wreck'], ['buddy merrit', 'Buddy Merrit barge'], ['buddy merritt', 'Buddy Merrit barge'], ['bulk trader', 'Bulk Trader wreck'], ['c note', 'C-Note wreck'],
+  ['caicos express', 'Caicos Express wreck'], ['captain dan garnsey', 'Captain Dan wreck'], ['capt dan', 'Captain Dan wreck'], ['hollyhock', 'Captain Dan wreck'], ['captain dedes', "Captain Dede's sailboat"],
+  ['capt dedes', "Captain Dede's sailboat"], ['chuck a luck', 'Chuck-A-Luck wreck'], ['corey n chris', 'Corey N Chris wreck'], ['corey and chris', 'Corey N Chris wreck'], ['trident', 'Corey N Chris wreck'],
+  ['corky micco', 'Corky Micco wreck'], ['corky m', 'Corky Micco wreck'], ['sea bear', 'Corky Micco wreck'], ['curry reef', 'Curry Reef I'], ['dantor', 'Dantor wreck'],
+  ['dewitt clinton', 'Dewitt Clinton wreck'], ['de witt clinton', 'Dewitt Clinton wreck'], ['donald g mcallister', 'Donald G. McAllister tug'], ['donald mcallister', 'Donald G. McAllister tug'], ['duzaway', 'Duzaway houseboat'],
+  ['eben ezer 2', 'Eben-Ezer II wreck'], ['eben ezer', 'Eben-Ezer II wreck'], ['eben ezer ii', 'Eben-Ezer II wreck'], ['emmi boggs', 'Emmi Boggs barge'], ['emmi 2', 'Emmi Boggs barge'],
+  ['fla league of anglers', 'Florida League of Anglers wreck'], ['ft lauderdale c 1 reef', 'C-1 Reef (Sheridan Express)'], ['c1 reef', 'C-1 Reef (Sheridan Express)'], ['sheridan express', 'C-1 Reef (Sheridan Express)'], ['great lakes', 'Great Lakes reef'],
+  ['guy harvey', 'Guy Harvey wreck'], ['lady kimberley', 'Guy Harvey wreck'], ['hog heaven', 'Hog Heaven barge'], ['hollywood barges', 'Hollywood Barges reef'],
+  ['hydro atlantic', 'Hydro Atlantic wreck'], ['imor', 'Imor wreck'], ['jay dorman', 'Jay Dorman wreck'], ['panda', 'Jay Dorman wreck'], ['jay scutti', 'Jay Scutti wreck'],
+  ['harbour towne', 'Jay Scutti wreck'], ['jim atria', 'Jim Atria wreck'], ['poinciana', 'Jim Atria wreck'], ['joes nightmare', "Joe's Nightmare barge"], ['ken vitale the tracy', 'Ken Vitale wreck (Tracy)'],
+  ['ken vitale', 'Ken Vitale wreck (Tracy)'], ['tracy', 'Ken Vitale wreck (Tracy)'], ['the tracy', 'Ken Vitale wreck (Tracy)'], ['lady luck', 'Lady Luck wreck'], ['lowrance', 'Lowrance wreck'],
+  ['mako', 'Mako boat molds'], ['mary st phillip', 'Mariner II tug (Mary St. Phillip)'], ['mary st philip', 'Mariner II tug (Mary St. Phillip)'], ['mariner ii tug', 'Mariner II tug (Mary St. Phillip)'], ['marriott reef', 'Marriott Reef (DC-4)'],
+  ['dc4', 'Marriott Reef (DC-4)'], ['dc 4', 'Marriott Reef (DC-4)'], ['mercedes', 'Mercedes I wreck'], ['mercy jesus', 'Merci Jesus wreck'], ['miller lite', 'Miller Lite wreck'],
+  ['principle maya', 'Miller Lite wreck'], ['miss dania beach', 'Miss Dania Beach wreck'], ['monomoy', 'Monomoy wreck'], ['moonshot river bend', 'Moonshot wreck (River Bend)'], ['moonshot', 'Moonshot wreck (River Bend)'],
+  ['river bend', 'Moonshot wreck (River Bend)'], ['noula express', 'Noula Express wreck'], ['okinawa', 'Okinawa tug'], ['osborne', 'Osborne Reef'], ['papas', "Papa's wreck"],
+  ['ebbtide', "Papa's wreck"], ['pennels', "Pennel's Reef"], ['peter b mcallister', 'Peter B. McAllister tug'], ['peter mcallister', 'Peter B. McAllister tug'], ['pipe and pontoon', 'Pipe and Pontoon reef'],
+  ['qualman barge', 'Qualman Barge (Pompano)'], ['qualmann barge', 'Qualmann Barge (Fort Lauderdale)'], ['rsb 1', 'RSB-1 wreck'], ['rsb1', 'RSB-1 wreck'], ['rapa nui', 'Rapa Nui barge'],
+  ['rebel', 'Rebel wreck'], ['renegade', 'Renegade wreck'], ['robert edmister', 'Robert Edmister wreck'], ['cape gull', 'Robert Edmister wreck'], ['rodeo 25', 'Rodeo 25 wreck'],
+  ['windward trader', 'Rodeo 25 wreck'], ['ronald b johnson rbj', 'RBJ wreck (Ronald B. Johnson)'], ['rbj', 'RBJ wreck (Ronald B. Johnson)'], ['ronald b johnson', 'RBJ wreck (Ronald B. Johnson)'], ['otto', 'RBJ wreck (Ronald B. Johnson)'],
+  ['vietnam veterans reef', 'RBJ wreck (Ronald B. Johnson)'], ['salvager iii', 'Salvager III wreck'], ['salvager 3', 'Salvager III wreck'], ['salvager', 'Salvager III wreck'], ['sucre johnny morris', 'Johnny Morris wreck (Sucre)'],
+  ['sucre', 'Johnny Morris wreck (Sucre)'], ['johnny morris', 'Johnny Morris wreck (Sucre)'], ['summerfield', 'Summerfield sailboats'], ['te amo', 'Te Amo wreck'], ['tracor', 'Tracor Navy Drydock'],
+  ['navy drydock', 'Tracor Navy Drydock'], ['trio bravo', 'Trio Bravo wreck'], ['union express mariner 1', 'Union Express wreck (Mariner I)'], ['union express', 'Union Express wreck (Mariner I)'], ['mariner i', 'Union Express wreck (Mariner I)'],
+  ['mariner 1', 'Union Express wreck (Mariner I)'], ['wendy rossheim', 'Wendy Rossheim wreck'], ['our house iii', 'Wendy Rossheim wreck'],
+  ['molasses', 'Molasses Reef'], ['dry rocks', 'Key Largo Dry Rocks (Christ of the Abyss)', /largo/], ['the elbow', 'Elbow Reef'], ['elbow', 'Elbow Reef'],
+  ['looe key', 'Looe Key Reef'], ['delray wreck', 'Delray wreck (Inchulva)'], ['manatee spring', 'Manatee Springs'],
+  ['catfish hotel', 'Manatee Springs – Catfish Hotel'], ['catfish', 'Catfish Spring (Kings Bay)', /crystal/], ['catfish spring', 'Manatee Springs – Catfish Hotel', /chiefland|manatee|levy/], ['catfish springs', 'Manatee Springs – Catfish Hotel', /chiefland|manatee|levy/], ['catfish', 'Manatee Springs – Catfish Hotel'], ['catfish sink', 'Manatee Springs – Catfish Hotel'], ['catfish hotel sink', 'Manatee Springs – Catfish Hotel'], ['manatee springs catfish', 'Manatee Springs – Catfish Hotel'], ['catfish spring', 'Catfish Spring (Kings Bay)'], ['catfish springs', 'Catfish Spring (Kings Bay)'], ['catfish', 'Manatee Springs – Catfish Hotel', /chiefland|manatee|levy/],
+  ['esmerald reef', 'Emerald Reef'], ['king springs', 'Kings Spring (Kings Bay)'], ['king spring', 'Kings Spring (Kings Bay)'], ['kings springs', 'Kings Spring (Kings Bay)'],
+  ['conch reef horseshoe', 'Conch Reef'], ['horse shoe conch', 'Conch Reef'], ['horseshoe conch', 'Conch Reef'],
+  ['hens and chicken', 'Hen and Chickens Reef'], ['hens and chickens', 'Hen and Chickens Reef'],
+  ['copenhagen', 'SS Copenhagen wreck'], ['copenhagen wreck', 'SS Copenhagen wreck'], ['copenhaguen', 'SS Copenhagen wreck'],
+  ['jim atria', 'Jim Atria wreck'], ['mercedes', 'Mercedes I wreck'], ['hydro', 'Hydro Atlantic wreck'], ['hydro atlantic', 'Hydro Atlantic wreck'],
+  ['duane', 'USCGC Duane wreck'], ['benwood', 'Benwood wreck'], ['biscayne wreck', 'Biscayne wreck'], ['fowey rocks', 'Fowey Rocks'],
+  ['ginnie cavern', 'Ginnie Springs – Ballroom'], ['ginnie ballroom', 'Ginnie Springs – Ballroom'], ['ginnie spring', 'Ginnie Springs'],
+  ['devils eye', "Ginnie Springs – Devil's Eye / Devil's Ear"], ['devils ear', "Ginnie Springs – Devil's Eye / Devil's Ear"],
+  ['little devil', 'Ginnie Springs – Little Devil'], ['little devils', 'Ginnie Springs – Little Devil'],
+  ['springs', 'Ichetucknee Springs', /ichet/], ['ichetucknee', 'Ichetucknee Springs'],
+  ['blue springs', 'Blue Spring State Park', /orange city/], ['blue spring', 'Blue Spring State Park', /orange city/],
+  ['blue springs', 'Madison Blue Spring', /madison/], ['blue spring', 'Madison Blue Spring', /madison/],
+  ['teldford springs', 'Telford Spring'], ['telford springs', 'Telford Spring'], ['royal springs', 'Royal Spring'],
+  ['cow springs', 'Cow Spring'], ['orange grove', 'Orange Grove Sink'], ['olsen', 'Olsen Sink'],
+  ['peacock', 'Peacock Springs – Peacock I'], ['peacock springs', 'Peacock Springs – Peacock I'], ['peacock 1', 'Peacock Springs – Peacock I'],
+  ['peacock 2', 'Peacock Springs – Peacock II'], ['peacock 3', 'Peacock Springs – Peacock III'], ['little river', 'Little River Spring'],
+  ['eagles nest', "Eagle's Nest Sink"], ['rainbow river', 'Rainbow River drift dive'],
+  ['3 sisters', 'Three Sisters Springs (Crystal River)', /crystal/], ['3 sister springs', '3 Sister Springs (Chassahowitzka)', /chas/],
+  ['salt springs', 'Salt Spring (Bayport)', /bayport/], ['salt springs', 'Salt Springs (Ocala NF)', /ocala/],
+  ['weekie wachee', 'Weeki Wachee Spring'], ['weeki wachee', 'Weeki Wachee Spring'],
+  ['silver glenn', 'Silver Glen Springs'], ['silver glen', 'Silver Glen Springs'], ['silver glen spring', 'Silver Glen Springs'],
+  ['rock springs', 'Rock Springs (Kelly Park)'], ['wekiwa', 'Wekiwa Springs'], ['juniper spring', 'Juniper Springs'],
+  ['mole sewers cave', 'Mole Sewers'], ['esmerald sink', 'Emerald Sink'], ['cheryl to esmerald', 'Cheryl to Emerald traverse'],
+  ['crab creek springs', 'Crab Creek Spring'], ['seven sisters', '3 Sister Springs (Chassahowitzka)'], ['7 sisters', '3 Sister Springs (Chassahowitzka)'], ['edwards spring ellaville', 'Edwards Spring'], ['edwards springs', 'Edwards Spring'], ['devils punch bowl', "Devil's Punch Bowl (Chassahowitzka)"], ['idiots delight', "Idiot's Delight (Kings Bay)"],
+  ['vulture island', 'Vulture Island (Kings Bay)'], ['john loyd south beach', 'John U. Lloyd Beach (Dania)'], ['john loyd south', 'John U. Lloyd Beach (Dania)'],
+  ['john lloyd', 'John U. Lloyd Beach (Dania)'], ['dania beach seafair', 'Dania Beach / Seafair'],
+  ['green street', 'Green Street (Hollywood)'], ['greene street', 'Green Street (Hollywood)'], ['johnson street', 'Johnson Street (Hollywood)'],
+  ['cody street', 'Cody Street (Hollywood)'], ['diplomat', 'Diplomat (Hollywood)'], ['commercial blvd', 'Commercial Blvd (Lauderdale-by-the-Sea)'],
+  ['jay scutti', 'Jay Scutti wreck'], ['jay scutty', 'Jay Scutti wreck'], ['miller lite', 'Miller Lite wreck'], ['erojacks', 'Erojacks Reef (Dania)'],
+  ['pompano drop off', 'Pompano Drop-off'], ['barge', 'Mariner II barge', /pompano/], ['mariner ii', 'Mariner II barge'], ['mariner 2', 'Mariner II barge'], ['barge mariner ii', 'Mariner II barge'], ['rebel', 'Rebel wreck'],
+  ['edmund fitzgerald', 'Edmund Fitzgerald wreck (Pompano)'], ['marks ledge', "Mark's Ledge (Pompano)"],
+  ['reef', 'Reef near Fort Jefferson', /jefferson|tortugas/], ['reef', 'Reef (Cayman Brac)', /cayman/],
+  ['unknown reef', 'Unknown reef (Biscayne NP)', /biscayne/], ['unknown wreck', 'Unknown wreck (Miami)', /miami/],
+  ['lake', 'Lake (Cooper City)', /cooper/], ['lake', 'Lake (Davie)', /davie/], ['lake', 'Lake (North Bay Village)', /north bay/],
+  ['beach', 'Beach (Bay Harbor Islands)', /bay harbor/], ['south beach', 'South Beach (Miami Beach)', /miami beach/], ['90th street', '90th Street (Surfside)'],
+  ['the tubes', 'The Tubes (Miami)'], ['tubes', 'The Tubes (Miami)'], ['sherry lynn', 'Sheri-Lyn wreck'], ['sheri lyn', 'Sheri-Lyn wreck'], ['sheri lynn', 'Sheri-Lyn wreck'], ['tarpon keurkian', 'Tarpon Keurkian (Miami)'],
+  ['star reef', 'Star Reef (Miami)'], ['belchers barge', "Belcher's Barge (Miami)"], ['sand spit', 'Sand Spit (Biscayne NP)'],
+  ['barracuda reef', 'Barracuda Reef (Dania)'], ['hammerhead', 'Hammerhead Reef'], ['apopka blue', 'Apopka Blue Sink'], ['ward sink', "Ward's Sink"], ['red grouper reef', 'Red Grouper Reef (Hollywood)'],
+  ['spotfin reef', 'Spotfin Reef (Fort Lauderdale)'], ['toms ledge', "Tom's Ledge (Tavernier)"],
+  ['sapona', 'Sapona wreck'], ['turtle rocks', 'Turtle Rocks (Bimini)'], ['turtle rocks north', 'Turtle Rocks North (Bimini)'], ['wwii submarine', 'WWII Submarine (Bimini)'],
+  ['palominito north', 'Palominito (North)']
+];
+const CANON = new Map(SITES.map(([n]) => [sn(n), n]));
+const BASE = new Map(SITES.filter(([n]) => / wreck$/i.test(n)).map(([n]) => [sn(n.replace(/ wreck$/i, '')), n])); // "Blue Fire" for "Blue Fire wreck"
+// the known site a logged name refers to, or undefined
+function resolveSite(name, loc) {
+  const k = sn(name); if (!k) return;
+  if (CANON.has(k)) return CANON.get(k);
+  const l = String(loc || '').toLowerCase();
+  const hit = ALIASES.find(([a, , re]) => a === k && re && re.test(l)) || (BASE.has(k) && [, BASE.get(k)]) || ALIASES.find(([a, , re]) => a === k && !re);
+  return hit?.[1];
+}
+const siteArea = (name, loc) => { const c = resolveSite(name, loc); return c && (SITES.find(x => x[0] === c) || [])[1]; };
+
+/* ---------- site photos and WreckWiki pages ---------- */
+// PHOTO: site -> [file in photos/, credit, source page]. Only freely licensed or public-domain photos are copied here.
+const PHOTO = {"3 Sister Springs (Chassahowitzka)": ["chassahowitzka-river-0001.jpg", "Photo: Chrishagg at en.wikipedia, Public domain", "https://commons.wikimedia.org/wiki/File:Chassahowitzka_River_0001.jpg"], "Alexander Springs": ["florida-black-bear-scenic-byway-alexander-springs-shallows-a.jpg", "Photo: Unknown author, Public domain", "https://commons.wikimedia.org/wiki/File:Florida_Black_Bear_Scenic_Byway_-_Alexander_Springs,_Shallows_and_Vent_Area_-_NARA_-_7718408.jpg"], "Alligator Reef": ["acropora-palmata-alligator-reef-20230711.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Acropora_palmata_Alligator_Reef_20230711.jpg"], "American Shoal": ["fi22020125-00001-x-0127-14-copy.jpg", "Photo: Rejebawe, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:FI22020125_00001_X-0127-14_copy.jpg"], "Anchor Wall": ["another-crazy-day-in-paradise-7791082090.jpg", "Photo: Serge Melki from Indianapolis, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg"], "Benwood wreck": ["benwood-28.jpg", "Photo: Elkman, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Benwood-28.JPG"], "Carysfort Reef": ["elkhorn-coral-carysfort-north-august-2023.jpg", "Photo: Ben Edmonds/NOAA, Public domain", "https://commons.wikimedia.org/wiki/File:Elkhorn_coral_Carysfort_North_August_2023.png"], "Cat Cay Wall": ["cat-cays-and-gun-cay-aerial-view-in-2012-1.jpg", "Photo: Edward Betts, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Cat_Cays_and_Gun_Cay_aerial_view_in_2012_1.jpg"], "Cheryl Sink": ["big-bend-scenic-byway-leon-sinks-geological-site-nara-771729.jpg", "Photo: Diane Delaney, Public domain", "https://commons.wikimedia.org/wiki/File:Big_Bend_Scenic_Byway_-_Leon_Sinks_Geological_Site_-_NARA_-_7717294.jpg"], "Cheryl to Emerald traverse": ["big-bend-scenic-byway-leon-sinks-geological-site-nara-771729.jpg", "Photo: Diane Delaney, Public domain", "https://commons.wikimedia.org/wiki/File:Big_Bend_Scenic_Byway_-_Leon_Sinks_Geological_Site_-_NARA_-_7717294.jpg"], "Christmas Tree Cave (French Reef)": ["christmas-tree-worm-party.jpg", "Photo: Matt Kieffer, CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Christmas_tree_worm_party.jpg"], "Conch Reef": ["marine-life-at-conch-reef.jpg", "Photo: NOAA (Maya Walton), Public domain", "https://commons.wikimedia.org/wiki/File:Marine_life_at_Conch_reef.jpg"], "Conch Wall": ["corals-4-conch-reef-20230713.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Corals_4_Conch_Reef_20230713.jpg"], "Crab Creek Spring": ["chassahowitzka-river-0001.jpg", "Photo: Chrishagg at en.wikipedia, Public domain", "https://commons.wikimedia.org/wiki/File:Chassahowitzka_River_0001.jpg"], "Crocker Reef": ["catlin-seaview-tripod-system-at-crocker-reef-2.jpg", "Photo: NOAA (Maya Walton), Public domain", "https://commons.wikimedia.org/wiki/File:Catlin_Seaview_tripod_system_at_Crocker_reef_2.jpg"], "Davis Reef": ["blue-tang-davis-reef-20230712.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Blue_Tang_Davis_Reef_20230712.jpg"], "Devil's Punch Bowl (Chassahowitzka)": ["chassahowitzka-river-0001.jpg", "Photo: Chrishagg at en.wikipedia, Public domain", "https://commons.wikimedia.org/wiki/File:Chassahowitzka_River_0001.jpg"], "Edwards Spring": ["suwanee-river-panoramio.jpg", "Photo: jesseasmith, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Suwanee_River_-_panoramio.jpg"], "Emerald Sink": ["big-bend-scenic-byway-leon-sinks-geological-site-nara-771729.jpg", "Photo: Diane Delaney, Public domain", "https://commons.wikimedia.org/wiki/File:Big_Bend_Scenic_Byway_-_Leon_Sinks_Geological_Site_-_NARA_-_7717294.jpg"], "Fort Jefferson moat wall": ["bastion-and-moat-with-moat-wall-6022110701.jpg", "Photo: Dry Tortugas NPS, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Bastion_and_Moat_with_Moat_wall_(6022110701).jpg"], "Fowey Rocks": ["fowey-rocks-lighthouse-from-within-18003631674.jpg", "Photo: Ines Hegedus-Garcia from Miami Shores, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Fowey_Rocks_Lighthouse_from_within_(18003631674).jpg"], "French Reef": ["glassy-sweeper-fish-inside-cave-on-french-reef-key-largo-154.jpg", "Photo: Matt Kieffer from London, United Kingdom, CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Glassy_Sweeper_Fish_inside_cave_on_French_Reef,_Key_Largo_(15458372801).jpg"], "Gilchrist Blue Springs": ["florida-100-0645-37248245.jpg", "Photo: KlipschFan, CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Florida_100_0645_(37248245).jpg"], "Ginnie Springs": ["ginnie-springs-1.jpg", "Photo: (WT-de) Mistoffeles, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ginnie_Springs-1.jpg"], "Ginnie Springs – Ballroom": ["ginnie-springs-1.jpg", "Photo: (WT-de) Mistoffeles, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ginnie_Springs-1.jpg"], "Ginnie Springs – Devil's Eye / Devil's Ear": ["ginnie-springs-1.jpg", "Photo: (WT-de) Mistoffeles, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ginnie_Springs-1.jpg"], "Ginnie Springs – Little Devil": ["ginnie-springs-1.jpg", "Photo: (WT-de) Mistoffeles, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ginnie_Springs-1.jpg"], "Grecian Rocks": ["svii-camera-system-at-grecian-rocks.jpg", "Photo: NOAA (Maya Walton), Public domain", "https://commons.wikimedia.org/wiki/File:SVII_camera_system_at_Grecian_Rocks.jpg"], "Hen and Chickens Reef": ["knobby-star-coral-hen-and-chickens-reef-1999.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Knobby_Star_Coral_Hen_and_Chickens_Reef_1999.jpg"], "Hillsboro Ledge": ["aerial-shot-of-hillsboro-inlet-lighthouse.jpg", "Photo: Yanjipy, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Aerial_Shot_of_Hillsboro_Inlet_Lighthouse.jpg"], "Hospital Hole": ["manatees-in-weeki-wachee-river.jpg", "Photo: Fredlyfish4, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Manatees_in_Weeki_Wachee_River.JPG"], "Ichetucknee Springs": ["ichetucknee-river-2.jpg", "Photo: Michael Rivera, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ichetucknee_River_2.jpg"], "John U. Lloyd Beach (Dania)": ["a-blue-lagoon-at-john-u-lloyd-park-dania-beach-panoramio.jpg", "Photo: Richard Mc Neil, CC BY 3.0", "https://commons.wikimedia.org/wiki/File:A_Blue_Lagoon_at_John_U._Lloyd_Park,_Dania_Beach_-_panoramio.jpg"], "Juniper Springs": ["fljunipersprings.jpg", "Photo: State of Florida, photo by H. Means, Public domain", "https://commons.wikimedia.org/wiki/File:FlJuniperSprings.jpg"], "Key Largo Dry Rocks (Christ of the Abyss)": ["christ-of-the-abyss-key-largo-fl-panoramio.jpg", "Photo: Sebastian Carlosena, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Christ_of_the_Abyss,_Key_Largo,_FL_-_panoramio.jpg"], "Lofthus wreck": ["statelibqld-1-148651-lofthus-ship.jpg", "Photo: State Library of Queensland, Public domain", "https://commons.wikimedia.org/wiki/File:StateLibQld_1_148651_Lofthus_(ship).jpg"], "Looe Key Reef": ["diploria-1-looe-key-2010.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Diploria_1_Looe_Key_2010.jpg"], "Madison Blue Spring": ["blue-spring.jpg", "Photo: S416585, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Blue_Spring.jpg"], "Molasses Reef": ["blue-parrotfish-on-molasses-outer-reef-key-largo-15274849398.jpg", "Photo: Matt Kieffer from London, United Kingdom, CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Blue_Parrotfish_on_Molasses_Outer_Reef,_Key_Largo_(15274849398).jpg"], "Neptune Memorial Reef": ["neptune-memorial-reef-04.jpg", "Photo: Todd Murray from Bloomington, MN, USA, CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Neptune_memorial_reef_04.jpg"], "Peacock Springs – Peacock I": ["flpeacocksprings.jpg", "Photo: State of Florida, photo by A. Willet, Public domain", "https://commons.wikimedia.org/wiki/File:FlPeacockSprings.jpg"], "Peacock Springs – Peacock II": ["image-peacock-springs-entrance.jpg", "Photo: Walter Pickel, Public domain", "https://commons.wikimedia.org/wiki/File:Image-Peacock_Springs_Entrance.jpg"], "Peacock Springs – Peacock III": ["image-peacock-springs-entrance.jpg", "Photo: Walter Pickel, Public domain", "https://commons.wikimedia.org/wiki/File:Image-Peacock_Springs_Entrance.jpg"], "Pickles Reef": ["acropora-palmata-04-pickles-reef-20230713.jpg", "Photo: Jstuby, CC0", "https://commons.wikimedia.org/wiki/File:Acropora_palmata_04_Pickles_Reef_20230713.jpg"], "Poe Springs": ["flpoespring.jpg", "Photo: State of Florida, photo by R. Means, Public domain", "https://commons.wikimedia.org/wiki/File:FlPoeSpring.jpg"], "Radar Reef": ["another-crazy-day-in-paradise-7791082090.jpg", "Photo: Serge Melki from Indianapolis, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg"], "Rainbow River drift dive": ["florida-marion-county-rainbow-springs-state-park-national-na.jpg", "Photo: Florida paddler, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Florida_Marion_County_Rainbow_Springs_State_Park_National_Natural_Landmark_ID_Q7284715_04.jpg"], "Reef (Cayman Brac)": ["another-crazy-day-in-paradise-7791082090.jpg", "Photo: Serge Melki from Indianapolis, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg"], "Reef near Fort Jefferson": ["2-people-snorkeling-the-fort-wall-50953302648.jpg", "Photo: drytortugasnps, Public domain", "https://commons.wikimedia.org/wiki/File:2_people_snorkeling_the_fort_wall_(50953302648).jpg"], "Salt Spring (Bayport)": ["bayport-3.jpg", "Photo: Sabart, Public domain", "https://commons.wikimedia.org/wiki/File:Bayport_3.JPG"], "Salt Springs (Ocala NF)": ["flsaltsprings.jpg", "Photo: State of Florida, photo by T. Scott, Public domain", "https://commons.wikimedia.org/wiki/File:FlSaltSprings.jpg"], "Sapona wreck": ["sapona-panoramic.jpg", "Photo: Compsciscubadive, CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Sapona_Panoramic.jpg"], "Silver Glen Springs": ["national-forests-in-florida-16324083064.jpg", "Photo: US Forest Service - Southern Region, Public domain", "https://commons.wikimedia.org/wiki/File:National_Forests_in_Florida_(16324083064).jpg"], "Snapper Reef": ["another-crazy-day-in-paradise-7791082090.jpg", "Photo: Serge Melki from Indianapolis, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg"], "Three Sisters Springs (Crystal River)": ["florida-manatee-fws-9.jpg", "Photo: Steve Hillebrand / USFWS, Public domain", "https://commons.wikimedia.org/wiki/File:Florida_Manatee_FWS_9.jpg"], "Tiara Reef": ["another-crazy-day-in-paradise-7791082090.jpg", "Photo: Serge Melki from Indianapolis, USA, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg"], "Troy Spring": ["fltroyspring.jpg", "Photo: State of Florida, photo by T. Scott, Public domain", "https://commons.wikimedia.org/wiki/File:FlTroySpring.jpg"], "USCGC Duane wreck": ["crow-s-nest-of-the-uscgc-duane-2007.jpg", "Photo: Unknown, Public domain", "https://commons.wikimedia.org/wiki/File:Crow%27s_nest_of_the_USCGC_Duane_(2007).jpg"], "Vortex Spring": ["flvortexspring.jpg", "Photo: State of Florida, photo by R. Means, Public domain", "https://commons.wikimedia.org/wiki/File:FlVortexSpring.jpg"], "Weeki Wachee Spring": ["weeki-wachee-mermaid-2015.jpg", "Photo: Robin Wendell, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Weeki_Wachee_mermaid_2015.jpg"]};
+// FSB: spring -> its page on floridasprings.biz, which has photos of the spring
+const FSB = {"Alexander Springs": "3726-alexander-spring", "Blue Grotto": "3658-blue-grotto-spring", "Blue Spring State Park": "2873-volusia-blue-spring", "Branford Spring": "3641-branford-spring", "Catfish Spring (Kings Bay)": "3601-catfish-spring", "Cow Spring": "3558-cow-spring", "Crab Creek Spring": "3557-crab-creek-spring", "Cypress Spring": "3530-cypress-spring", "Devil's Den": "3769-devil-s-den", "Edwards Spring": "3490-ellaville-spring-edward-s-spring", "Falmouth Spring": "3475-falmouth-spring", "Fanning Springs": "3471-fanning-springs", "Gilchrist Blue Springs": "3407-gilchrist-blue-spring", "Ginnie Springs": "3414-ginnie-spring", "Ginnie Springs – Ballroom": "3414-ginnie-spring", "Ginnie Springs – Devil's Eye / Devil's Ear": "3512-devils-eye-spring", "Ginnie Springs – Little Devil": "3234-little-devil-spring", "Hart Springs": "3370-hart-springs", "Hornsby Spring": "3335-hornsby-spring", "Hospital Hole": "3330-hospital-hole-fish-hospital", "Ichetucknee Springs": "3326-ichetucknee-head-spring", "Ichetucknee – Blue Hole (Jug Spring)": "3655-blue-hole-spring-jug-spring", "Idiot's Delight (Kings Bay)": "3324-idiots-delight-1", "Jackson Blue Spring": "3306-jackson-blue-spring", "Juniper Springs": "3291-juniper-springs", "Kings Spring (Kings Bay)": "3284-king-spring", "Little River Spring": "3222-little-river-spring", "Madison Blue Spring": "3208-madison-blue-spring", "Manatee Springs": "3193-manatee-spring", "Manatee Springs – Catfish Hotel": "3771-catfish-sink-hotel", "Merritt's Mill Pond": "3306-jackson-blue-spring", "Morrison Springs": "3161-morrison-spring", "Orange Grove Sink": "380-orange-grove-sink", "Otter Springs": "3117-otter-spring", "Peacock Springs – Peacock I": "3104-peacock-springs-1", "Peacock Springs – Peacock II": "3103-peacock-springs-2", "Peacock Springs – Peacock III": "3099-peacock-springs", "Poe Springs": "3089-poe-spring", "Rainbow River drift dive": "3072-rainbow-spring", "Rock Springs (Kelly Park)": "3054-kelly-park-rock-springs", "Royal Spring": "3041-royal-spring", "Rum Island Spring": "3039-rum-island-spring", "Salt Spring (Bayport)": "443-hernando-salt-spring", "Salt Springs (Ocala NF)": "3028-salt-springs", "Silver Glen Springs": "2998-silver-glen-springs", "Telford Spring": "2897-telford-spring", "Three Sisters Springs (Crystal River)": "2895-three-sisters-springs", "Troy Spring": "2879-troy-spring", "Vortex Spring": "2872-vortex-spring", "Weeki Wachee Spring": "2857-weeki-wachee-spring", "Wekiwa Springs": "2842-wekiwa-spring"};
+// WW: site -> its page on wreckwiki.com, which has photos and history of the wreck
+const WW = {"100-foot barge (Key Biscayne)": "barge", "Adolphus Busch wreck": "adolphus-busch-sr", "African Queen wreck": "african-queen", "Almirante wreck": "almirante", "Alpha wreck": "alpha", "Amaryllis wreck": "amaryllis", "Ana Cecilia wreck": "ana-cecilia", "Ancient Mariner wreck": "ancient-mariner", "Andro wreck": "andro", "Anglers Avenue Marine sailboat": "angler's-avenue-marine", "Arida wreck": "arida", "Army Tanks (Miami)": "us-army-tanks", "Augie Ferrigno wreck (Rex Bear)": "augie-ferignno-%2F-rex-bear", "Belcher Barge (deep, south Miami)": "belcher-barge", "Belcher's Barge (Miami)": "belcher-barge", "Belzona Barge": "belzona-barge", "Belzona I tug": "belzona-i", "Belzona II tug": "belzona-ii", "Belzona III tug": "belzona-iii", "Berry Patch tug": "berry-patch-tug", "Berry Patch wreck (Miami)": "berry-patch", "Betek AR Pen wreck": "betek-ar-pen", "Big Lou wreck": "big-lou", "Bill Boyd wreck": "bill-boyd", "Billy's Barge": "billy's-barge", "Biscayne wreck": "biscayne", "Blue Fire wreck": "blue-fire", "Brandywine wreck": "brandywine", "Bruce Mueller wreck": "bruce-mueller", "Bud Krohn wreck (Agro Trader)": "agro-trader-%2F-bud-krohn", "Buddy Merrit barge": "buddy-merrit", "Bulk Trader wreck": "bulk-trader", "Bunnell Barge": "bunnell-barge", "C-1 Reef (Sheridan Express)": "ft.-lauderdale%2C-c-1-reef", "C-Note wreck": "c-note", "C-One tug": "c-one", "Caicos Express wreck": "caicos-express", "Captain Dan wreck": "captain-dan-garnsey", "Captain Dede's sailboat": "captain-dede's", "Captain Harry wreck (Lady Philomise)": "captain-harry-(formerly-lady-philomise)", "Carmen tug": "carmen", "Castor wreck": "m%2Fv-castor", "Catharina tug": "m%2Fv-catharina", "Cayman Salvor wreck": "cayman-salvage-master", "Chuck-A-Luck wreck": "chuck-a-luck", "Cleve Jones wreck (Jupiter Star)": "jupiter-star-%2F-cleve-jones", "Conception wreck": "conception", "Coquina wreck": "coquina", "Corey N Chris wreck": "corey-n-chris", "Corky Micco wreck": "corky-micco", "Cruz Del Sur wreck": "cruz-del-sur", "Curry Reef I": "curry-reef-(i)", "Curry Reef II": "curry-reef-(ii)", "DNR Barges": "dnr-barges", "Dantor wreck": "dantor", "Deep Freeze wreck": "deep-freeze", "Dema Trader wreck": "dema-trader", "Dewitt Clinton wreck": "dewitt-clinton", "Doc DeMilly wreck": "doc-de-milly", "Donald G. McAllister tug": "donald-g-mcallister", "Dumfounding Bay Reef": "dumfounding-bay-reef---vessel", "Duzaway houseboat": "duzaway-houseboat", "Eagle wreck": "eagle", "Eben-Ezer II wreck": "eben-ezer-2", "Emmi Boggs barge": "emmi-boggs", "Esjoo wreck": "esjoo", "Etoile De Mer wreck": "etoile-de-mer", "F-4 Jet Fighters (Miami)": "jet-fighters", "Fire Boat wreck (Miami)": "fire-boat", "Florida League of Anglers wreck": "fla.-league-of-anglers", "Gimrock 504 Barge": "gimrock-504-barge", "Gimrock Atlas Recycling Barge": "gimrock%2Fatlas-recycling-barge", "Gimrock Barges": "gimrock-barges", "Grady Barges": "grady-barges", "Grady Hopper Barge": "grady-hopper-barge", "Great Lakes reef": "great-lakes", "Guy Harvey wreck": "guy-harvey", "Hav Parker III Barge": "hav-parker-iii-barge", "Hog Heaven barge": "hog-heaven", "Hollywood Barges reef": "hollywood", "Hopper Barge (Miami Beach)": "hopper-barge", "Hopper Barge (south Key Biscayne)": "hopper-barge", "Houseboat (Key Biscayne, deep)": "house-boat", "Hugo's April Fool wreck": "hugo's-april-fool", "Hydro Atlantic wreck": "hydro-atlantic", "Imor wreck": "imor", "Jay Dorman wreck": "jay-dorman", "Jay Scutti wreck": "jay-scutti", "Jim Atria wreck": "jim-atria", "Joe's Nightmare barge": "joe's-nightmare-barge", "Joe's Tug": "joe's-tug", "John C. Koppin Memorial barge": "john-c.-koppin-memorial", "John Maydak Memorial Reef": "john-maydak-memorial-reef", "Johnny Morris wreck (Sucre)": "sucre-%2F-johnny-morris", "Ken Vitale wreck (Tracy)": "ken-vitale-%2F-the-tracy", "LCI landing craft (Miami)": "landing-craft-%22lci%22", "Lady Free schooner": "lady-free-schooner", "Lady Luck wreck": "lady-luck", "Lakeland wreck": "lakeland", "Lands End and Mary Ann I wrecks": "lands-end-and-the-mary-ann-i", "Larsen Barge": "larsen-barge", "Larson Barge (Biscayne Bay)": "larson-barge", "Leon's Barge": "leon's-barge", "Lotus wreck": "lotus", "Lowrance wreck": "lowrance", "Mako boat molds": "mako", "Mariner II barge": "mariner-ii-barge", "Mariner II tug (Mary St. Phillip)": "mariner-ii-tug---mary-st.-phillip", "Marriott Reef (DC-4)": "marriott-reef", "Mary Star of the Sea wreck": "mary-star-of-the-sea", "Matthew Lawrence Memorial Reef": "matthew-lawerance-memorial-reef", "Mercedes I wreck": "mercedes", "Merci Jesus wreck": "mercy-jesus", "Met Wreck Barge (Biscayne Bay)": "met-wreck-barge", "Miami Beach Seawall Barge": "miami-beach-seawall-barge", "Miami River Barge (ZT 202)": "miami-river-barge-(zt-202)", "Miguana wreck": "miguana", "Miller Lite wreck": "miller-lite", "Minesweeper wreck (Miami)": "mine-sweeper", "Miracles Express wreck": "miracles-express", "Mispah wreck": "mizpah", "Miss Dania Beach wreck": "miss-dania-beach", "Miss Karline wreck": "miss-karlline-(karleen)", "Miss Lucy tug": "miss-lucy", "Moby One wreck": "moby-one", "Monomoy wreck": "monomoy", "Moonshot wreck (River Bend)": "moonshot%2C-river-bend", "Mystic Isle wreck": "mystic-isle", "Narwal wreck": "narwal", "Neptune Memorial Reef": "neptune-memorial-reef", "Noula Express wreck": "noula-express", "O.L. Bodenhamer wreck": "o.l.-bodenhamer", "Okinawa tug": "okinawa", "Orion wreck": "orion", "Osborne Reef": "osborne", "Ostwind wreck": "ostwind", "Papa's wreck": "papa's-wreck", "Paraiso wreck": "paraiso", "Pascagoula barge": "pascagoula", "Patricia tug": "patricia", "Pennel's Reef": "pennel's-reef", "Peter B. McAllister tug": "peter-b.-mcallister", "Pimelious wreck": "pimelious", "Pioneer One wreck": "pioneer-one", "Pipe and Pontoon reef": "pipe-and-pontoon", "Pontoon Dry Docks (Miami)": "pontoon-dry-docks", "Powell Barge": "powell-barge", "Princess Britney wreck": "princess-britney", "Proteus wreck": "proteus", "Qualman Barge (Pompano)": "qualman-barge", "Qualmann Barge (Fort Lauderdale)": "qualmann-barge", "RBJ wreck (Ronald B. Johnson)": "ronald-b.-johnson-(rbj)", "RSB-1 wreck": "rsb-1", "Radio Towers reef (Miami)": "radio-towers", "Railroad Barge": "railroad-barge", "Rapa Nui barge": "rapa-nui", "Raychel wreck": "raychel", "Rebel wreck": "rebel", "Renegade wreck": "renegade", "Rio Miami tug": "rio-miami", "Robert Edmister wreck": "robert-edmister", "Rodeo 25 wreck": "rodeo-25", "Rossmerry wreck": "rossmerry", "Salvager III wreck": "salvager-iii", "San Raphael wreck": "san-raphael", "Santa Rita wreck": "santa-rita", "Scott Mason-Chaite wreck": "scott-mason-chaite", "Sea Emperor wreck": "sea-emperor", "Shamrock wreck": "shamrock", "Shark tug": "m%2Fv-shark", "Sheri-Lyn wreck": "sheri-lyn", "Sir Scott wreck": "sir-scott", "South Seas wreck": "south-seas", "Spaghetti Barge": "spaghetti-barge", "Spiegel Grove wreck": "spiegel-grove", "Spirit of Hemingway wreck": "spirt-of-hemingway-boat", "Spirit of Miami 727 (Miami)": "spirt-of-miami-airplane", "St. Anne d'Auray wreck": "st.-anne-d'-auray", "St. Henry Express wreck": "st-henry-express", "Star Trek wreck": "star-trek", "Steel Deck Barge (Miami)": "steel-deck-barge", "Summerfield sailboats": "summerfield", "Tacoma wreck": "tacoma", "Tarpoon wreck": "tarpoon", "Te Amo wreck": "te-amo", "Tenneco Towers": "tenneco-towers-shallow", "Tenneco Towers (deep)": "tenneco-towers-deep", "Thunderbolt wreck": "thunderbolt", "Timothy Allen Reed Reef": "timothy-allen-reed-reef", "Tortuga wreck": "tortuga", "Tracor Navy Drydock": "tracor%2Fnavy-drydock", "Trio Bravo wreck": "trio-bravo", "USCGC Bibb wreck": "bibb", "USCGC Duane wreck": "duane", "USNS Vandenberg wreck": "hoyt-vandenberg", "Ultra Freeze wreck": "ultra-freeze", "Union Express wreck (Mariner I)": "union-express-%2F-mariner-1", "Walke Q wreck": "walke-q", "Water Tower Reef (Miami)": "water-tower-reef", "Wendy Rossheim wreck": "wendy-rossheim", "West End wreck": "west-end", "White Coast tug": "white-coast-tug", "Zion Train wreck": "m%2Fv-zion-train"};
+function siteMedia(name) {
+  const ph = name && PHOTO[name], ww = name && WW[name], fs = name && FSB[name];
+  if (!ph && !ww && !fs) return '';
+  return `<div class="smedia">${ph ? `<figure><img src="photos/${esc(ph[0])}" alt="${esc(name)}" loading="lazy" onerror="this.parentNode.remove()"><figcaption>${esc(ph[1])} · <a href="${esc(ph[2])}" target="_blank" rel="noopener">source</a></figcaption></figure>` : ''}${ww ? `<a class="ww" href="https://www.wreckwiki.com/wreck/${esc(ww)}" target="_blank" rel="noopener">Photos and history on WreckWiki ↗</a>` : ''}${fs ? `<a class="ww" href="https://www.floridasprings.biz/springs/${esc(fs)}" target="_blank" rel="noopener">Photos on Florida Springs ↗</a>` : ''}</div>`;
+}
 document.body.insertAdjacentHTML('beforeend', `<datalist id="sites">${SITES.map(([n, a]) => `<option value="${esc(n)}">${esc(a)}</option>`).join('')}</datalist>`);
 
 const TANKS = [['', '—'], [10, '10 L steel'], [11.1, 'AL80 (11.1 L)'], [12, '12 L steel'], [12.9, 'HP100 (12.9 L)'], [15, '15 L steel'], [18, '18 L / double']];
@@ -650,7 +902,7 @@ function render() {
     long: (a, b) => (b.bottomTime || 0) - (a.bottomTime || 0),
     rate: (a, b) => (b.rating || 0) - (a.rating || 0)
   };
-  const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
+  const list = dives.filter(d => !q || [d.site, d.location, siteArea(d.site, d.location), resolveSite(d.site, d.location), d.buddy, d.life, d.notes, d.center, d.kind, d.no].some(v => String(v ?? '').toLowerCase().includes(q))).sort(sorts[$('#sort').value]);
   if (mode === 'loading') $('#list').innerHTML = '';
   else if (!n) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1"><h2>Your logbook is empty</h2><p>Quick log asks only for what your computer shows (date, time, max depth, dive time, water temp) plus the site. Full log has every field.</p><div class="acts"><button class="primary" id="quick2">+ Quick log your first dive</button><button id="add2">Full log</button><button id="impE">Import from CSV</button><button id="ex">Add 3 example dives</button></div></div>`;
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
@@ -776,6 +1028,7 @@ function openView(id) {
     return `<div><dt>${esc(f.l)}</dt><dd>${esc(v)}</dd></div>`;
   }).join('');
   $('#vBody').innerHTML = `
+    ${siteMedia(resolveSite(d.site, d.location))}
     <div class="big">${big.map(([b, l]) => `<div><b>${esc(b)}</b><span>${l}</span></div>`).join('')}</div>
     <svg class="prof" id="prof" role="img" aria-label="Approximate dive profile"></svg>
     <p class="note" style="margin:0 0 14px">Approximate profile built from max depth, bottom time and safety stop.${s ? ' SAC uses average depth' + (d.avgDepth ? '' : ' (estimated as 60% of max)') + '.' : ''}</p>
@@ -966,6 +1219,7 @@ function buildDives(fileImp) {
       }
     });
     if (!d.site && d.location) { d.site = d.location; d.location = siteArea(d.site) || ''; }
+    if (d.site && /\/\s*ean\b/i.test(d.site)) { d.site = d.site.replace(/\s*\/\s*ean\b/i, '').trim(); d.gas = 'Nitrox'; } // "/EAN" marks a nitrox dive
     if (d.site && !d.location) d.location = siteArea(d.site) || '';
     if (d.gas == null) d.gas = d.o2 > 21 ? 'Nitrox' : 'Air';
     if (!d.date || d.maxDepth == null) { bad.push(ri + 2); return; }
@@ -1043,7 +1297,7 @@ const px = (lat, lon) => [(lon - LON0) * MC * MK, (LAT1 - lat) * MK];
 const box = (la0, la1, lo0, lo1) => { const [x0, y0] = px(la1, lo0), [x1, y1] = px(la0, lo1); return {x: x0, y: y0, w: x1 - x0, h: y1 - y0}; };
 const VIEWS = {
   mine: null,
-  all: box(24.35, 31.15, -87.75, -79.7),
+  all: box(24.35, 31.15, -87.75, -79.05),
   keys: box(24.3, 25.65, -83.0, -79.9),
   se: box(25.3, 27.1, -80.75, -79.85),
   springs: box(28.4, 30.95, -86.2, -81.1)
@@ -1054,16 +1308,19 @@ let mapView = 'mine', showAll = true, picked = null;
 try { showAll = localStorage.getItem('divelog.mapall') !== '0'; } catch (e) {}
 function gps(v) { const m = String(v || '').match(/(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?[\s,;]+(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i); if (!m) return null; let a = +m[1], b = +m[3]; if (/s/i.test(m[2] || '')) a = -Math.abs(a); if (/w/i.test(m[4] || '')) b = -Math.abs(b); return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? [a, b] : null; }
 function places() {
-  const P = new Map(), off = [];
+  const P = new Map(), off = [], abroad = new Map();
   for (const d of dives) {
-    const known = Object.keys(COORDS).find(k => k.toLowerCase() === String(d.site).trim().toLowerCase());
-    const c = gps(d.gps) || (known && COORDS[known]);
+    const known = resolveSite(d.site, d.location), own = gps(d.gps);
+    const c = own || (known && COORDS[known]);
     if (!c) { off.push(d); continue; }
-    const k = (known || d.site).toLowerCase() + '|' + c.map(v => v.toFixed(2)).join(',');
-    if (!P.has(k)) P.set(k, {name: known || d.site, area: siteArea(d.site) || d.location || '', c, dives: []});
+    const name = known || d.site, area = siteArea(d.site, d.location) || d.location || '';
+    // the drawn map covers Florida and Bimini; further places are listed under it
+    if (c[0] < 24 || c[0] > 31.5 || c[1] < -88 || c[1] > -78.8) { abroad.set(area || name, (abroad.get(area || name) || 0) + 1); continue; }
+    const k = name.toLowerCase() + '|' + c.map(v => v.toFixed(2)).join(',');
+    if (!P.has(k)) P.set(k, {name, area, c, town: !own && TOWN.has(name), dives: []});
     P.get(k).dives.push(d);
   }
-  return {logged: [...P.values()], off};
+  return {logged: [...P.values()], off, abroad};
 }
 function fitMine(logged) {
   if (!logged.length) return VIEWS.all;
@@ -1074,7 +1331,7 @@ function fitMine(logged) {
 }
 function drawMap() {
   const svg = $('#map'); if (!svg || $('#mapv').hidden) return;
-  const {logged, off} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
+  const {logged, off, abroad} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
   const cw = svg.clientWidth || 600, ch = svg.clientHeight || 500, sc = Math.max(vb.w / cw, vb.h / ch);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const inView = ([x, y]) => x > vb.x - vb.w * .5 && x < vb.x + vb.w * 1.5 && y > vb.y - vb.h * .5 && y < vb.y + vb.h * 1.5;
@@ -1097,19 +1354,22 @@ function drawMap() {
     ${['Georgia', 'Alabama'].map(n => `<path class="land2" d="${LAND[n]}"/>`).join('')}
     <path class="land" d="${LAND.Florida}" vector-effect="non-scaling-stroke"/>
     ${cities.map(c => `<circle class="city" cx="${c.x}" cy="${c.y}" r="${2.5 * sc}"/>`).join('')}${clabels}
-    ${known.map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
-    ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
+    ${known.filter(k => k.y > -50 && k.y < 800 && k.x > -50 && k.x < 900).map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
+    ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}${d.town ? ' town' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
     ${labels.join('')}`;
   // side panel
-  const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), dives: []}));
-  $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}</p>
+  const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), town: TOWN.has(picked), dives: []}));
+  $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}${p.town ? ' · pinned at the town; add GPS to a dive here for the exact spot' : ''}</p>${siteMedia(p.name)}
       ${p.dives.length ? `<div class="mlist">${[...p.dives].sort((a, b) => b.date.localeCompare(a.date)).map(d => `<button class="dive mrow" data-id="${esc(d.id)}"><b>#${esc(d.no)}</b> ${esc(dstr(d.date))} · ${esc(fmt('depth', d.maxDepth))} · ${esc(d.bottomTime ?? '—')} min</button>`).join('')}</div>` : '<p>Not dived yet.</p>'}
       <button class="primary" id="mQuick" data-site="${esc(p.name)}" style="margin-top:10px">+ Quick log a dive here</button>`
     : `<h3>${logged.length ? `${logged.length} site${logged.length > 1 ? 's' : ''} dived` : 'No dives on the map yet'}</h3>
       <p class="note" style="margin:4px 0 0">${logged.length ? 'Tap a coral dot to see your dives there.' : 'Dives at the Florida sites in the list show up here.'} Teal dots are known sites you haven't logged.</p>
       ${logged.length ? `<div class="mlist" style="margin-top:10px">${[...logged].sort((a, b) => b.dives.length - a.dives.length).slice(0, 8).map(x => `<button class="mrow" data-pick="${esc(x.name)}"><b>${esc(x.name)}</b> · ${x.dives.length} dive${x.dives.length > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}`;
   const offSites = [...new Set(off.map(d => d.site))];
-  $('#mapOff').textContent = offSites.length ? `Not on the map: ${offSites.slice(0, 8).join(', ')}${offSites.length > 8 ? ` and ${offSites.length - 8} more` : ''}. Add GPS coordinates to those dives (full log, Dive basics) to place them.` : '';
+  $('#mapOff').textContent = [
+    abroad.size ? `Beyond this map: ${[...abroad].map(([a, n]) => `${a} (${n} dive${n > 1 ? 's' : ''})`).join(', ')}.` : '',
+    offSites.length ? `Not on the map: ${offSites.slice(0, 8).join(', ')}${offSites.length > 8 ? ` and ${offSites.length - 8} more` : ''}. Add GPS coordinates to those dives (full log, Dive basics) to place them.` : ''
+  ].filter(Boolean).join(' ');
   document.querySelectorAll('#mapViews button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mapView));
 }
 const mapRO = new ResizeObserver(() => drawMap());
