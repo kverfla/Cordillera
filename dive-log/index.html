@@ -400,7 +400,7 @@ const MORE = [
   // Miami, Miami Beach, Biscayne
   ['The Tubes (Miami)', 'Miami', 25.690, -80.095, 't'], ['Dinner Key Marina', 'Miami', 25.727, -80.232],
   ['Sheri-Lyn wreck', 'Key Biscayne, Miami', 25.668167, -80.070383], ['Tarpon Keurkian (Miami)', 'Miami', 25.715, -80.088, 't'],
-  ['Star Reef (Miami)', 'Miami', 25.680, -80.100, 't'], ["Belcher's Barge (Miami)", 'Miami', 25.705, -80.090, 't'],
+  ['Star Reef (Miami)', 'Miami', 25.680, -80.100, 't'], ["Belcher's Barge (Miami)", 'Miami', 25.696833, -80.088],
   ['Unknown wreck (Miami)', 'Miami', 25.720, -80.090, 't'], ['South Beach (Miami Beach)', 'Miami Beach', 25.775, -80.128],
   ['90th Street (Surfside)', 'Miami Beach / Surfside', 25.877, -80.120], ['Beach (Bay Harbor Islands)', 'Miami Beach / Surfside', 25.887, -80.119],
   ['Lake (North Bay Village)', 'Miami', 25.846, -80.153, 't'],
@@ -462,6 +462,41 @@ const MORE = [
   ['Dantor wreck', 'Dania Beach / Hollywood', 26.009833, -80.083167], ["Captain Dede's sailboat", 'Dania Beach / Hollywood', 26.009583, -80.093183], ['Donald G. McAllister tug', 'Dania Beach / Hollywood', 26.009133, -80.09275],
   ['Anglers Avenue Marine sailboat', 'Dania Beach / Hollywood', 26.0083, -80.092917], ['Curry Reef I', 'Dania Beach / Hollywood', 26.0081, -80.093433], ['Hollywood Barges reef', 'Dania Beach / Hollywood', 26.00765, -80.093717],
   ['Eben-Ezer II wreck', 'Dania Beach / Hollywood', 26.006633, -80.09315],
+  // Miami-Dade artificial-reef wrecks (positions from WreckWiki, Miami-Dade County program)
+  ['Tenneco Towers (deep)', 'Miami Beach', 25.9815, -80.079967], ['Cruz Del Sur wreck', 'Miami Beach', 25.96935, -80.076983], ['Miami Beach Seawall Barge', 'Miami Beach', 25.948983, -80.12855],
+  ['Dumfounding Bay Reef', 'Miami Beach', 25.948583, -80.1297], ['Catharina tug', 'Miami Beach', 25.915717, -80.0754], ['Narwal wreck', 'Miami Beach', 25.910667, -80.084167],
+  ['Conception wreck', 'Miami Beach', 25.909367, -80.08995], ['Carmen tug', 'Miami Beach', 25.908883, -80.090617], ['White Coast tug', 'Miami Beach', 25.908767, -80.0901],
+  ['C-One tug', 'Miami Beach', 25.908717, -80.0901], ['Timothy Allen Reed Reef', 'Miami Beach', 25.9084, -80.090467], ['Shark tug', 'Miami Beach', 25.907933, -80.07645],
+  ['Rossmerry wreck', 'Miami Beach', 25.904217, -80.07705], ['O.L. Bodenhamer wreck', 'Miami Beach', 25.8979, -80.0718], ['Andro wreck', 'Miami Beach', 25.8937, -80.085433],
+  ['Lotus wreck', 'Miami Beach', 25.849283, -80.07745], ['Pimelious wreck', 'Miami Beach', 25.835967, -80.082067], ['San Raphael wreck', 'Miami Beach', 25.8302, -80.068067],
+  ['Walke Q wreck', 'Miami Beach', 25.8261, -80.081667], ['Water Tower Reef (Miami)', 'Miami Beach', 25.82505, -80.080533], ['Steel Deck Barge (Miami)', 'Miami Beach', 25.822667, -80.084383],
+  ['Betek AR Pen wreck', 'Miami Beach', 25.82255, -80.085217], ['St. Henry Express wreck', 'Miami Beach', 25.822017, -80.084983], ['Deep Freeze wreck', 'Miami Beach', 25.821717, -80.082533],
+  ['Tortuga wreck', 'Miami Beach', 25.8209, -80.084767], ['Gimrock Atlas Recycling Barge', 'Miami Beach', 25.820417, -80.084417], ['Raychel wreck', 'Miami Beach', 25.8202, -80.079383],
+  ['Pascagoula barge', 'Miami Beach', 25.818667, -80.081617], ['Cleve Jones wreck (Jupiter Star)', 'Miami Beach', 25.81625, -80.0815], ['Larson Barge (Biscayne Bay)', 'Miami Beach', 25.814983, -80.17115],
+  ['Met Wreck Barge (Biscayne Bay)', 'Miami Beach', 25.814, -80.163833], ['John C. Koppin Memorial barge', 'Miami Beach', 25.813667, -80.091167], ['Miss Karline wreck', 'Miami Beach', 25.81285, -80.089083],
+  ['Larsen Barge', 'Miami Beach', 25.8117, -80.090867], ['Army Tanks (Miami)', 'Miami Beach', 25.811333, -80.091333], ['Radio Towers reef (Miami)', 'Miami Beach', 25.8113, -80.08975],
+  ['Matthew Lawrence Memorial Reef', 'Miami Beach', 25.811, -80.089833], ['Minesweeper wreck (Miami)', 'Miami Beach', 25.80675, -80.0529], ['Hopper Barge (Miami Beach)', 'Miami Beach', 25.8048, -80.075917],
+  ['Patricia tug', 'Miami Beach', 25.804617, -80.078], ['West End wreck', 'Miami Beach', 25.7909, -80.049117], ['Fire Boat wreck (Miami)', 'Miami Beach', 25.785383, -80.0366],
+  ['LCI landing craft (Miami)', 'Miami Beach', 25.784483, -80.049883], ['African Queen wreck', 'Miami Beach', 25.780067, -80.075533], ['Ostwind wreck', 'Miami Beach', 25.779783, -80.056833],
+  ['Pontoon Dry Docks (Miami)', 'Miami Beach', 25.778083, -80.0441], ["Leon's Barge", 'Miami Beach', 25.778033, -80.072867], ['Esjoo wreck', 'Miami Beach', 25.77735, -80.071983],
+  ['Coquina wreck', 'Miami Beach', 25.775983, -80.074067], ['Lands End and Mary Ann I wrecks', 'Miami Beach', 25.77595, -80.074067], ["Billy's Barge", 'Miami Beach', 25.774033, -80.07285],
+  ['Shamrock wreck', 'Miami Beach', 25.773433, -80.073383], ['Captain Harry wreck (Lady Philomise)', AREAS.MI, 25.73005, -80.084967], ['Spirit of Hemingway wreck', AREAS.MI, 25.709533, -80.075333],
+  ['Mary Star of the Sea wreck', AREAS.MI, 25.709133, -80.07515], ['Augie Ferrigno wreck (Rex Bear)', AREAS.MI, 25.708033, -80.077217], ['Gimrock Barges', AREAS.MI, 25.707283, -80.081167],
+  ['Gimrock 504 Barge', AREAS.MI, 25.707, -80.075], ['Bunnell Barge', AREAS.MI, 25.7063, -80.083333], ['Proteus wreck', AREAS.MI, 25.705467, -80.087333],
+  ['Dema Trader wreck', AREAS.MI, 25.703633, -80.086917], ['Rio Miami tug', AREAS.MI, 25.702767, -80.0872], ['Miami River Barge (ZT 202)', AREAS.MI, 25.702433, -80.085033],
+  ['Paraiso wreck', AREAS.MI, 25.701533, -80.0873], ['Princess Britney wreck', AREAS.MI, 25.700483, -80.086833], ['Tacoma wreck', AREAS.MI, 25.700167, -80.08445],
+  ['Star Trek wreck', AREAS.MI, 25.700033, -80.07755], ['Brandywine wreck', AREAS.MI, 25.699833, -80.082533], ['Belzona Barge', AREAS.MI, 25.699633, -80.089467],
+  ['Etoile De Mer wreck', AREAS.MI, 25.6995, -80.083167], ['Miguana wreck', AREAS.MI, 25.699383, -80.0827], ['Spirit of Miami 727 (Miami)', AREAS.MI, 25.698, -80.087],
+  ['Hav Parker III Barge', AREAS.MI, 25.697, -80.087217], ['Belzona II tug', AREAS.MI, 25.695967, -80.087667], ['Belzona I tug', AREAS.MI, 25.695833, -80.087],
+  ['Belzona III tug', AREAS.MI, 25.695833, -80.087333], ['Lady Free schooner', AREAS.MI, 25.690833, -80.078833], ['Miss Lucy tug', AREAS.MI, 25.688883, -80.076217],
+  ['Mystic Isle wreck', AREAS.MI, 25.687933, -80.067467], ['Arida wreck', AREAS.MI, 25.680517, -80.070817], ['Miracles Express wreck', AREAS.MI, 25.6699, -80.072633],
+  ['100-foot barge (Key Biscayne)', AREAS.MI, 25.6691, -80.070267], ['Houseboat (Key Biscayne, deep)', AREAS.MI, 25.669067, -80.070267], ['Lakeland wreck', AREAS.MI, 25.667783, -80.0835],
+  ['John Maydak Memorial Reef', AREAS.MI, 25.6651, -80.070283], ['South Seas wreck', AREAS.MI, 25.665067, -80.070283], ['Big Lou wreck', AREAS.MI, 25.663033, -80.071517],
+  ['Moby One wreck', AREAS.MI, 25.6232, -80.0894], ['Tarpoon wreck', AREAS.MI, 25.621933, -80.091], ['Hopper Barge (south Key Biscayne)', AREAS.MI, 25.619117, -80.0838],
+  ["St. Anne d'Auray wreck", AREAS.MI, 25.6177, -80.090517], ['Railroad Barge', AREAS.MI, 25.5507, -80.085883], ['Pioneer One wreck', AREAS.MI, 25.531983, -80.0839],
+  ['Sir Scott wreck', AREAS.MI, 25.529817, -80.087383], ['Almirante wreck', AREAS.MI, 25.416, -80.118], ['Belcher Barge South (deep)', AREAS.MI, 25.412917, -80.1191],
+  ['Santa Rita wreck', AREAS.MI, 25.387517, -80.092333], ['Scott Mason-Chaite wreck', AREAS.MI, 25.384767, -80.1183], ['Berry Patch wreck (Miami)', AREAS.MI, 25.368883, -80.130217],
+  ['F-4 Jet Fighters (Miami)', AREAS.MI, 25.3675, -80.126933], ["Hugo's April Fool wreck", AREAS.MI, 25.367117, -80.130383],
   // beyond Florida
   ['Bimini Barge', 'Bimini, Bahamas', 25.700, -79.320, 't'], ['Sapona wreck', 'Bimini, Bahamas', 25.646, -79.296], ['Turtle Rocks (Bimini)', 'Bimini, Bahamas', 25.690, -79.300, 't'],
   ['Turtle Rocks North (Bimini)', 'Bimini, Bahamas', 25.700, -79.300, 't'], ['WWII Submarine (Bimini)', 'Bimini, Bahamas', 25.680, -79.310, 't'],
@@ -473,13 +508,44 @@ const MORE = [
   ['Fuentona de Muriel', 'Soria, Spain', 41.730, -2.860, 't']
 ];
 for (const [n, a, la, lo] of MORE) { SITES.push([n, a]); COORDS[n] = [la, lo]; }
-const FIXPOS = [['Ancient Mariner wreck', 26.302017, -80.06215], ['Caicos Express wreck', 26.208367, -80.06105], ['Hydro Atlantic wreck', 26.325, -80.050717], ['Jim Atria wreck', 26.1645, -80.070417], ['Lady Luck wreck', 26.230117, -80.06345], ['Mercedes I wreck', 26.156167, -80.075217], ['Rodeo 25 wreck', 26.2313, -80.06355]];
+const FIXPOS = [['Biscayne wreck', 25.704383, -80.088367], ['Blue Fire wreck', 25.566617, -80.090517], ['Doc DeMilly wreck', 25.367717, -80.13135], ['Neptune Memorial Reef', 25.700583, -80.089967], ['Orion wreck', 25.691, -80.086333], ['Tenneco Towers', 25.982533, -80.085], ['Ultra Freeze wreck', 25.629017, -80.086917], ['Ancient Mariner wreck', 26.302017, -80.06215], ['Caicos Express wreck', 26.208367, -80.06105], ['Hydro Atlantic wreck', 26.325, -80.050717], ['Jim Atria wreck', 26.1645, -80.070417], ['Lady Luck wreck', 26.230117, -80.06345], ['Mercedes I wreck', 26.156167, -80.075217], ['Rodeo 25 wreck', 26.2313, -80.06355]];
 for (const [n, la, lo] of FIXPOS) COORDS[n] = [la, lo];
 const TOWN = new Set(MORE.filter(m => m[4]).map(m => m[0]));
 
 // other spellings of known sites; a third item limits it to logs whose location matches
 const sn = v => String(v || '').toLowerCase().replace(/\/\s*ean\b/g, '').replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 const ALIASES = [
+  // Miami-Dade wrecks: other names
+  ['african queen', 'African Queen wreck'], ['almirante', 'Almirante wreck'], ['andro', 'Andro wreck'], ['arida', 'Arida wreck'], ['augie ferignno rex bear', 'Augie Ferrigno wreck (Rex Bear)'],
+  ['rex bear', 'Augie Ferrigno wreck (Rex Bear)'], ['augie ferrigno', 'Augie Ferrigno wreck (Rex Bear)'], ['augie ferignno', 'Augie Ferrigno wreck (Rex Bear)'], ['barge', '100-foot barge (Key Biscayne)'], ['belcher barge', "Belcher's Barge (Miami)"], ['belcher barge south', 'Belcher Barge South (deep)'],
+  ['belchers barge', "Belcher's Barge (Miami)"], ['belzona i', 'Belzona I tug'], ['belzona 1', 'Belzona I tug'], ['belzona one', 'Belzona I tug'], ['belzona ii', 'Belzona II tug'],
+  ['belzona 2', 'Belzona II tug'], ['belzona two', 'Belzona II tug'], ['belzona iii', 'Belzona III tug'], ['belzona 3', 'Belzona III tug'], ['belzona three', 'Belzona III tug'],
+  ['berry patch', 'Berry Patch wreck (Miami)'], ['betek ar pen', 'Betek AR Pen wreck'], ['big lou', 'Big Lou wreck'], ['biscayne', 'Biscayne wreck'], ['blue fire', 'Blue Fire wreck'],
+  ['brandywine', 'Brandywine wreck'], ['c one', 'C-One tug'], ['c1 tug', 'C-One tug'], ['captain harry formerly lady philomise', 'Captain Harry wreck (Lady Philomise)'], ['captain harry', 'Captain Harry wreck (Lady Philomise)'],
+  ['lady philomise', 'Captain Harry wreck (Lady Philomise)'], ['carmen', 'Carmen tug'], ['conception', 'Conception wreck'], ['coquina', 'Coquina wreck'], ['cruz del sur', 'Cruz Del Sur wreck'],
+  ['deep freeze', 'Deep Freeze wreck'], ['dema trader', 'Dema Trader wreck'], ['doc de milly', 'Doc DeMilly wreck'], ['dumfounding bay reef vessel', 'Dumfounding Bay Reef'], ['esjoo', 'Esjoo wreck'],
+  ['etoile de mer', 'Etoile De Mer wreck'], ['fire boat', 'Fire Boat wreck (Miami)'], ['fireboat', 'Fire Boat wreck (Miami)'], ['atlas recycling barge', 'Gimrock Atlas Recycling Barge'], ['hopper barge', 'Hopper Barge (Miami Beach)'],
+  ['house boat', 'Houseboat (Key Biscayne, deep)'], ['hugos april fool', "Hugo's April Fool wreck"], ['april fool', "Hugo's April Fool wreck"], ['jet fighters', 'F-4 Jet Fighters (Miami)'], ['f4 jets', 'F-4 Jet Fighters (Miami)'],
+  ['f 4 jets', 'F-4 Jet Fighters (Miami)'], ['john c koppin memorial', 'John C. Koppin Memorial barge'], ['koppin', 'John C. Koppin Memorial barge'], ['maydak', 'John Maydak Memorial Reef'], ['jupiter star cleve jones', 'Cleve Jones wreck (Jupiter Star)'],
+  ['jupiter star', 'Cleve Jones wreck (Jupiter Star)'], ['cleve jones', 'Cleve Jones wreck (Jupiter Star)'], ['lady free', 'Lady Free schooner'], ['lakeland', 'Lakeland wreck'], ['landing craft lci', 'LCI landing craft (Miami)'],
+  ['lci', 'LCI landing craft (Miami)'], ['landing craft', 'LCI landing craft (Miami)'], ['lands end and the mary ann i', 'Lands End and Mary Ann I wrecks'], ['lands end', 'Lands End and Mary Ann I wrecks'], ['mary ann', 'Lands End and Mary Ann I wrecks'],
+  ['larson barge', 'Larson Barge (Biscayne Bay)'], ['lotus', 'Lotus wreck'], ['m v catharina', 'Catharina tug'], ['mv catharina', 'Catharina tug'], ['catharina', 'Catharina tug'],
+  ['m v shark', 'Shark tug'], ['mv shark', 'Shark tug'], ['mary star of the sea', 'Mary Star of the Sea wreck'], ['mary star', 'Mary Star of the Sea wreck'], ['matthew lawerance memorial reef', 'Matthew Lawrence Memorial Reef'],
+  ['matthew lawerance', 'Matthew Lawrence Memorial Reef'], ['met wreck barge', 'Met Wreck Barge (Biscayne Bay)'], ['met wreck', 'Met Wreck Barge (Biscayne Bay)'], ['miami river barge', 'Miami River Barge (ZT 202)'], ['zt 202', 'Miami River Barge (ZT 202)'],
+  ['miguana', 'Miguana wreck'], ['mine sweeper', 'Minesweeper wreck (Miami)'], ['miracles express', 'Miracles Express wreck'], ['miss karlline karleen', 'Miss Karline wreck'], ['miss karlline', 'Miss Karline wreck'],
+  ['miss karleen', 'Miss Karline wreck'], ['miss lucy', 'Miss Lucy tug'], ['moby one', 'Moby One wreck'], ['mystic isle', 'Mystic Isle wreck'], ['narwal', 'Narwal wreck'],
+  ['neptune reef', 'Neptune Memorial Reef'], ['o l bodenhamer', 'O.L. Bodenhamer wreck'], ['bodenhamer', 'O.L. Bodenhamer wreck'], ['ol bodenhamer', 'O.L. Bodenhamer wreck'], ['orion', 'Orion wreck'],
+  ['ostwind', 'Ostwind wreck'], ['paraiso', 'Paraiso wreck'], ['pascagoula', 'Pascagoula barge'], ['patricia', 'Patricia tug'], ['pimelious', 'Pimelious wreck'],
+  ['pioneer one', 'Pioneer One wreck'], ['pontoon dry docks', 'Pontoon Dry Docks (Miami)'], ['princess britney', 'Princess Britney wreck'], ['proteus', 'Proteus wreck'], ['radio towers', 'Radio Towers reef (Miami)'],
+  ['raychel', 'Raychel wreck'], ['rio miami', 'Rio Miami tug'], ['rossmerry', 'Rossmerry wreck'], ['san raphael', 'San Raphael wreck'], ['santa rita', 'Santa Rita wreck'],
+  ['scott mason chaite', 'Scott Mason-Chaite wreck'], ['shamrock', 'Shamrock wreck'], ['sheri lyn', 'Sheri-Lyn wreck'], ['sir scott', 'Sir Scott wreck'], ['south seas', 'South Seas wreck'],
+  ['spirt of hemingway boat', 'Spirit of Hemingway wreck'], ['spirit of hemingway', 'Spirit of Hemingway wreck'], ['spirt of hemingway', 'Spirit of Hemingway wreck'], ['spirt of miami airplane', 'Spirit of Miami 727 (Miami)'], ['spirit of miami', 'Spirit of Miami 727 (Miami)'],
+  ['727', 'Spirit of Miami 727 (Miami)'], ['boeing 727', 'Spirit of Miami 727 (Miami)'], ['spirt of miami', 'Spirit of Miami 727 (Miami)'], ['st henry express', 'St. Henry Express wreck'], ['st anne d auray', "St. Anne d'Auray wreck"],
+  ['st anne dauray', "St. Anne d'Auray wreck"], ['saint anne d auray', "St. Anne d'Auray wreck"], ['st anne', "St. Anne d'Auray wreck"], ['star trek', 'Star Trek wreck'], ['steel deck barge', 'Steel Deck Barge (Miami)'],
+  ['tacoma', 'Tacoma wreck'], ['tarpoon', 'Tarpoon wreck'], ['tenneco deep', 'Tenneco Towers (deep)'], ['tenneco towers shallow', 'Tenneco Towers'], ['tenneco shallow', 'Tenneco Towers'],
+  ['tenneco', 'Tenneco Towers'], ['tortuga', 'Tortuga wreck'], ['us army tanks', 'Army Tanks (Miami)'], ['army tanks', 'Army Tanks (Miami)'], ['ultra freeze', 'Ultra Freeze wreck'],
+  ['walke q', 'Walke Q wreck'], ['water tower reef', 'Water Tower Reef (Miami)'], ['water tower', 'Water Tower Reef (Miami)'], ['west end', 'West End wreck'], ['white coast', 'White Coast tug'],
+  ['berry patch', 'Berry Patch wreck (Miami)', /miami|key biscayne/], ['berry patch', 'Berry Patch tug', /^(?!.*(miami|biscayne))/],
   // Broward wrecks: other names
   ['agro trader bud krohn', 'Bud Krohn wreck (Agro Trader)'], ['agro trader', 'Bud Krohn wreck (Agro Trader)'], ['argo trader', 'Bud Krohn wreck (Agro Trader)'], ['bud krohn', 'Bud Krohn wreck (Agro Trader)'], ['alpha', 'Alpha wreck'],
   ['ancient mariner', 'Ancient Mariner wreck'], ['nemesis', 'Ancient Mariner wreck'], ['anglers avenue marine', 'Anglers Avenue Marine sailboat'], ['berry patch', 'Berry Patch tug'], ['bill boyd', 'Bill Boyd wreck'],
