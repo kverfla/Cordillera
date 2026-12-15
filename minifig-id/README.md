@@ -57,12 +57,17 @@ green "In your collection" flag, in photo results and name search alike.
 Confidence is coloured green from 90%, orange from 75 to 89% and red below 75%.
 
 **Larger pictures:** tap any result's picture, in photo results, name search or
-My collection, to open it large. The viewer uses the biggest picture it can
+My collection, to open it large. The picture grows out of the result into the
+window while the page dims, and shrinks back into its result when closed. With
+"reduce motion" switched on in the device's settings it just appears. The viewer uses the biggest picture it can
 find. For a BrickLink figure it tries Brickset's large photo (only some figures
 have one), then BrickLink's picture, then Brickognize's thumbnail. Catalog
 figures use Rebrickable's 800 px photo, and parts show any extra angles
-Brickognize has. Your own photo shows alongside for comparison. Use the arrows,
-arrow keys or a swipe to step through the results in that list.
+Brickognize has. Opened from a photo search, the viewer shows your photo side by
+side with the result, at the same size. Your photo is cropped to the figure or
+part Brickognize found in it, so it isn't lost in the background. Tap either
+picture to see it on its own, bigger, and tap again to compare. Use the arrows,
+arrow keys or a swipe to step through the results; your photo stays put.
 
 **Minifigure or part, worked out for you:** there's nothing to choose. Each photo,
 or each marked box, first goes to Brickognize's general recognizer, which compares
