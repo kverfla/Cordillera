@@ -6,6 +6,7 @@ import { largerImages, catalogLinks } from "./sources.js";
 const $ = (sel) => document.querySelector(sel);
 const dlg = $("#viewer");
 const img = $("#vImg");
+const panels = $("#vPanels");
 let current = null; // the result's element (.match or .saved-item)
 let token = 0; // ignores pictures that finish loading after moving on
 
@@ -17,6 +18,7 @@ export function attach(node, candidate, { photo = null, button } = {}) {
 
 export function open(node) {
   current = node;
+  panels.classList.remove("solo");
   const { candidate: c, photo } = node._viewer;
   const my = ++token;
   $("#vT").textContent = c.name;
@@ -35,8 +37,12 @@ export function open(node) {
       return a;
     }),
   );
+  // Your photo beside the catalog picture, at the same size, for comparing.
   $("#vYours").hidden = !photo;
   if (photo) $("#vYoursImg").src = photo;
+  panels.classList.toggle("compare", !!photo);
+  dlg.classList.toggle("comparing", !!photo);
+  $("#vTip").hidden = !photo;
 
   const { sources, views } = largerImages(c);
   showBest(sources, my);
@@ -140,13 +146,19 @@ dlg.addEventListener("close", () => {
   current?.querySelector("button.thumb, button.zoom")?.focus();
 });
 
-// Swipe left or right on the picture to move between results.
+// Swipe left or right on the pictures to move between results. A tap on one
+// picture shows it on its own (bigger); another tap goes back to side by side.
 let startX = null;
-const stage = $(".vmain");
-stage.addEventListener("pointerdown", (e) => (startX = e.clientX));
-stage.addEventListener("pointerup", (e) => {
+panels.addEventListener("pointerdown", (e) => (startX = e.clientX));
+panels.addEventListener("pointerup", (e) => {
   if (startX == null) return;
   const dx = e.clientX - startX;
   startX = null;
-  if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 50) return step(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 8 || !panels.classList.contains("compare")) return;
+  const panel = e.target.closest(".vpanel");
+  if (!panel) return;
+  const solo = !panels.classList.contains("solo");
+  panels.classList.toggle("solo", solo);
+  panels.querySelectorAll(".vpanel").forEach((p) => p.classList.toggle("focus", solo && p === panel));
 });

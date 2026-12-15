@@ -160,23 +160,31 @@ header h1,header p{padding-right:120px}
 dialog{border:0;border-radius:16px;padding:0;width:min(440px,calc(100% - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(20,16,8,.45)}
 #viewer{width:min(760px,calc(100% - 16px));max-height:calc(100dvh - 16px)}
+#viewer.comparing{width:min(1180px,calc(100% - 16px))}
 .vbody{padding:10px 18px 18px;display:grid;gap:10px}
 .vstage{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:6px}
-.vmain{margin:0;background:#fff;border-radius:12px;display:grid;place-items:center;min-height:240px;position:relative;touch-action:pan-y}
-.vmain img{max-width:100%;max-height:min(62dvh,640px);object-fit:contain;display:block}
-.vmain figcaption{position:absolute;right:8px;bottom:6px;font-size:11px;color:#777;background:rgba(255,255,255,.85);border-radius:6px;padding:1px 6px}
+.vpanels{display:grid;grid-template-columns:1fr;gap:8px;touch-action:pan-y;min-width:0}
+.vpanels.compare{grid-template-columns:1fr 1fr}
+.vpanels.compare.solo{grid-template-columns:1fr}
+.vpanels.compare.solo .vpanel:not(.focus){display:none}
+.vpanel{margin:0;background:#fff;border-radius:12px;display:grid;place-items:center;min-height:240px;position:relative;min-width:0;overflow:hidden}
+.vpanels.compare .vpanel{cursor:zoom-in}
+.vpanels.compare.solo .vpanel{cursor:zoom-out}
+.vpanel img{width:100%;height:min(66dvh,680px);object-fit:contain;display:block}
+.vpanels.compare.solo .vpanel img{height:min(72dvh,820px)}
+.vpanel figcaption{position:absolute;left:8px;top:6px;font-size:12px;font-weight:700;color:#333;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 8px}
+.vyours{outline:3px solid var(--yellow);outline-offset:-3px}
+.vtip{text-align:center;font-size:13px}
 .vnav{width:40px;height:56px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:28px;line-height:1;cursor:pointer;color:var(--ink)}
 .vnav:disabled{opacity:.25;cursor:default}
 .vviews{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .vviews button{width:56px;height:56px;padding:2px;border:2px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 .vviews button[aria-pressed=true]{border-color:var(--yellow)}
 .vviews img{max-width:100%;max-height:100%;object-fit:contain}
-.vcompare{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
-.vcompare img{width:64px;height:84px;object-fit:contain;background:#fff;border:2px solid var(--yellow);border-radius:8px}
 .vcount{text-align:center;font-size:13px}
 button.thumb{border:0;padding:0;cursor:zoom-in;width:100%}
 .saved-item button.zoom{border:0;padding:0;background:none;cursor:zoom-in;line-height:0}
-@media (max-width:520px){.vstage{grid-template-columns:1fr}.vnav{display:none}}
+@media (max-width:520px){.vstage{grid-template-columns:1fr}.vnav{display:none}.vbody{padding:8px 10px 14px}.vpanel img{height:min(56dvh,520px)}}
 .dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 0}
 .dhead h2{font-size:20px}
 .dbody{padding:12px 18px 18px;display:grid;gap:12px}
@@ -346,14 +354,20 @@ button.thumb{border:0;padding:0;cursor:zoom-in;width:100%}
   <div class="vbody">
     <div class="vstage">
       <button type="button" class="vnav" id="vPrev" aria-label="Previous result">‹</button>
-      <figure class="vmain">
-        <img id="vImg" alt="">
-        <figcaption id="vSrc"></figcaption>
-      </figure>
+      <div class="vpanels" id="vPanels">
+        <figure class="vpanel vyours" id="vYours" hidden>
+          <img id="vYoursImg" alt="Your photo">
+          <figcaption>Your photo</figcaption>
+        </figure>
+        <figure class="vpanel vmain">
+          <img id="vImg" alt="">
+          <figcaption id="vSrc"></figcaption>
+        </figure>
+      </div>
       <button type="button" class="vnav" id="vNext" aria-label="Next result">›</button>
     </div>
     <div class="vviews" id="vViews" hidden></div>
-    <div class="vcompare" id="vYours" hidden><img id="vYoursImg" alt="Your photo"><span>Your photo</span></div>
+    <p class="hint vtip" id="vTip" hidden>Tap a picture to see it on its own; tap again to compare.</p>
     <p class="meta" id="vMeta"></p>
     <p class="links" id="vLinks"></p>
     <p class="hint vcount" id="vCount"></p>

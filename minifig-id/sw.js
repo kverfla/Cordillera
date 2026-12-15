@@ -1,5 +1,5 @@
 // Minifig ID offline support. Bump VERSION whenever the app's files change.
-const VERSION = "minifig-v6";
+const VERSION = "minifig-v7";
 const IMAGES = "minifig-images-v1";
 const SHARED = "minifig-shared";
 const CORE = [

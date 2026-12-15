@@ -281,7 +281,7 @@ async function researchAs(g, kind) {
   const ctrl = new AbortController();
   g.ctrl = ctrl;
   g.signal?.addEventListener("abort", () => ctrl.abort()); // a new photo search stops this one too
-  Object.assign(g, { kind, chosen: true, picked: null, pickedAdded: false, expanded: false, figs: [], searchFailed: false, ranked: [], analysis: null });
+  Object.assign(g, { kind, chosen: true, compare: null, picked: null, pickedAdded: false, expanded: false, figs: [], searchFailed: false, ranked: [], analysis: null });
   g.steps = new Steps(g.stepsRoot);
   g.body.innerHTML = "";
   await identifyFigure(g, ctrl.signal);
@@ -338,6 +338,7 @@ async function identifyFigure(g, signal) {
     const r = await brickognizeSearch(query.blob, { what: isPart ? "parts" : "figs", topK: isPart ? 50 : 30, minScore: isPart ? 0.15 : 0.2, signal });
     found = r.box;
     candidates = r.items;
+    g.compare = closeUp(query, found);
     if (isPart && kind !== "part") {
       const same = candidates.filter((c) => c.kind === kind);
       if (same.length) candidates = same;
@@ -398,6 +399,18 @@ async function identifyFigure(g, signal) {
   g.notes = notes;
   renderGroup(g);
   rerenders.set(g.key, () => renderGroup(g));
+}
+
+/**
+ * Your photo cropped to what Brickognize found in it, for comparing with the
+ * results at the same size. Falls back to the whole image.
+ */
+function closeUp(image, found) {
+  if (!found || !image.full) return image.dataUrl;
+  const k = found.width ? image.width / found.width : 1;
+  const b = { x0: found.x0 * k, y0: found.y0 * k, x1: found.x1 * k, y1: found.y1 * k };
+  if (b.x1 - b.x0 < 16 || b.y1 - b.y0 < 16) return image.dataUrl;
+  return cropPhoto(image, b, { margin: 0.06, maxSide: 1200 }).dataUrl;
 }
 
 /** Decide from the general recognizer's look-alikes what the photo shows. */
@@ -523,7 +536,7 @@ function appendFigs(g) {
   g.body.append(
     el("h4", { class: "subhead" }, "Minifigures with a torso like this"),
     el("p", { class: "hint" }, "Found by how the torso looks."),
-    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity", photo: g.image.dataUrl }))),
+    el("div", { class: "matches" }, g.figs.map((c) => card(c, { label: "Torso similarity", photo: g.compare || g.image.dataUrl }))),
   );
 }
 
@@ -532,7 +545,7 @@ function appendFigs(g) {
  * search) "Add to collection". Either way it is flagged when it's already in
  * the collection.
  */
-function card(c, { group = null, isTop = false, label = null, photo = group?.image.dataUrl || null } = {}) {
+function card(c, { group = null, isTop = false, label = null, photo = group ? group.compare || group.image.dataUrl : null } = {}) {
   const id = c.bricklinkId || c.rebrickableId;
   const simLabel = label || (c.via === "torso" ? "Torso similarity" : "Photo similarity");
   const owned = collection.has(c);
