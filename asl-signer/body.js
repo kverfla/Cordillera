@@ -18,8 +18,11 @@ export const MODEL = {
 export const SHOULDER = [0.1691, 1.392, -0.0032]; // shoulder joint, right side
 export const UPPER_ARM = 0.2522;
 export const FOREARM = 0.23;
-// Thumb targets and contact offsets in hands.js are authored for a slightly larger hand.
-export const HAND_SCALE = 1.06;
+// The model's hands are drawn at HAND_SIZE of their built size: MakeHuman's hands read as
+// large on screen, mostly because they are held closer to the camera than the body.
+export const HAND_SIZE = 0.93;
+// Thumb targets and contact offsets in hands.js were authored for a hand this much larger.
+export const HAND_SCALE = 1.06 * HAND_SIZE;
 
 // Named places a sign can touch or start from. Entries with x > 0 are on the dominant side;
 // each gets a mirrored twin with an "L" suffix (eye / eyeL). Face points sit a few millimetres

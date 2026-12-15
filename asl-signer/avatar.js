@@ -16,12 +16,14 @@ import {
   SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, DoubleSide,
   OrbitControls, RoomEnvironment, GLTFLoader,
 } from "./vendor/three-r187.min.js";
-import { MODEL, UPPER_ARM, FOREARM } from "./body.js";
+import { MODEL, UPPER_ARM, FOREARM, HAND_SIZE } from "./body.js";
 import { FINGERS, handPoints } from "./hands.js";
 
 const V = (a) => new Vector3(a[0], a[1], a[2]);
 const ID = new Quaternion();
 const FINGER_BONE = { index: 2, middle: 3, ring: 4, pinky: 5 };
+const FOV = 19.5;
+const MAX_WRIST_BEND = (75 * Math.PI) / 180;
 
 // Rotation whose local +Y is `a` and local +X lies toward `r`.
 function frameQ(a, r) {
@@ -49,15 +51,16 @@ export class Avatar {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.6;
 
-    this.camera = new PerspectiveCamera(30, 1, 0.05, 20);
-    this.home = { pos: new Vector3(0, 1.45, 1.95), target: new Vector3(0, 1.335, 0.08) };
+    this.camera = new PerspectiveCamera(FOV, 1, 0.05, 20);
+    // Far back with a long lens, so hands held out toward the viewer are not blown up.
+    this.home = { pos: new Vector3(0, 1.5, 3.0), target: new Vector3(0, 1.335, 0.08) };
     this.camera.position.copy(this.home.pos);
     const c = (this.controls = new OrbitControls(this.camera, canvas));
     c.target.copy(this.home.target);
     c.enablePan = false;
     c.enableDamping = true;
-    c.minDistance = 0.6;
-    c.maxDistance = 3;
+    c.minDistance = 1.0;
+    c.maxDistance = 4.5;
     c.minAzimuthAngle = -1.3;
     c.maxAzimuthAngle = 1.3;
     c.minPolarAngle = 0.9;
@@ -124,6 +127,7 @@ export class Avatar {
       o.frustumCulled = false; // bounds are computed at rest, and the arms move a long way
       o.material = this.material(o.material);
     });
+    for (const s of ["R", "L"]) this.bone(`wrist.${s}`).scale.setScalar(HAND_SIZE);
     root.updateMatrixWorld(true);
 
     this.rest = {};
@@ -228,9 +232,14 @@ export class Avatar {
 
   // ---- Posing -------------------------------------------------------------------------------
 
-  // Two-bone IK. Of the circle of possible elbows, take the best-scoring one.
-  solveElbow(side, S, Wr, handY) {
+  // Two-bone IK. Of the circle of possible elbows, take the best-scoring one: low and clear of
+  // the body, and above all one that a real arm could use, with the wrist bent no more than a
+  // wrist bends and the forearm twisted no more than a forearm twists.
+  solveElbow(side, S, Wr, q) {
+    const r = this.rest[side];
     const out = side === "R" ? -1 : 1; // world x direction away from the body
+    const handY = new Vector3(0, 1, 0).applyQuaternion(q);
+    const handX = new Vector3(1, 0, 0).applyQuaternion(q);
     const toW = new Vector3().subVectors(Wr, S);
     const d = Math.min(Math.max(toW.length(), Math.abs(UPPER_ARM - FOREARM) + 0.01), UPPER_ARM + FOREARM - 0.001);
     const dir = toW.clone().normalize();
@@ -242,19 +251,31 @@ export class Avatar {
     const c = S.clone().addScaledVector(dir, x);
     const prev = this.prevElbow[side];
     let best = null, bestScore = -Infinity;
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
       const E = c.clone().addScaledVector(u, Math.cos(a) * h).addScaledVector(v, Math.sin(a) * h);
       const fa = new Vector3().subVectors(Wr, E).normalize();
+      const ua = new Vector3().subVectors(E, S);
       const o = E.x * out;
-      let s = 0.5 * fa.dot(handY);
+      let s = 0;
       s -= 3 * E.y;
       s -= 10 * Math.max(0, E.y - (S.y - 0.12));
       s -= 4 * Math.max(0, E.y - (S.y - 0.22));
-      if (E.z < 0.12) s -= 12 * Math.max(0, 0.18 - o);
+      if (E.z < 0.12) s -= 40 * Math.max(0, 0.18 - o); // keep out of the torso
       s -= 8 * Math.max(0, o - 0.27);
       s -= 5 * Math.max(0, -0.08 - E.z);
-      if (prev) s -= 3 * E.distanceTo(prev);
+      // Wrist bend: the angle between forearm and fingers. Whatever a wrist cannot do is eased
+      // out of the hand afterwards (poseArm), so this is a preference, not a limit.
+      const bend = Math.acos(Math.min(1, Math.max(-1, fa.dot(handY))));
+      s -= 0.5 * bend + 1.5 * Math.max(0, bend - 1.2);
+      // Forearm twist away from the rest pose, comfortable within about 90 degrees either way.
+      const hinge = new Vector3().crossVectors(ua, fa);
+      if (hinge.lengthSq() > 1e-8) {
+        const tw = deltaQ(r.f, r.h, fa, hinge.normalize()).invert().multiply(deltaQ(r.f, r.t, fa, handX));
+        const twist = 2 * Math.acos(Math.min(1, Math.abs(tw.w)));
+        s -= 0.3 * twist + 2 * Math.max(0, twist - 1.6);
+      }
+      if (prev) s -= 6 * E.distanceTo(prev);
       if (s > bestScore) { bestScore = s; best = E; }
     }
     return best;
@@ -266,9 +287,25 @@ export class Avatar {
     const q = new Quaternion(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
     const W = V(pose.pos);
     const S = this.wp(B.upperarm01.bone);
-    const handY = new Vector3(0, 1, 0).applyQuaternion(q);
+    const m = side === "L" ? -1 : 1;
 
-    let E = this.solveElbow(side, S, W, handY);
+    // A wrist bends about 75 degrees at most. Where the sign asks for more (pointing back at the
+    // chest, say), turn the hand toward the forearm about the spot it touches, as a signer would.
+    let E;
+    for (let pass = 0; pass < 3; pass++) {
+      E = this.solveElbow(side, S, W, q);
+      const fa = W.clone().sub(E).normalize();
+      const handY = new Vector3(0, 1, 0).applyQuaternion(q);
+      const over = Math.acos(Math.min(1, Math.max(-1, fa.dot(handY)))) - MAX_WRIST_BEND;
+      if (over <= 0.02 || pass === 2) break;
+      const axis = new Vector3().crossVectors(handY, fa);
+      if (axis.lengthSq() < 1e-10) break;
+      const ease = new Quaternion().setFromAxisAngle(axis.normalize(), over);
+      const pv = pose.pivot ? new Vector3(pose.pivot[0] * m, pose.pivot[1], pose.pivot[2]) : new Vector3(0, 0.05, 0);
+      const pivotW = W.clone().add(pv.clone().applyQuaternion(q));
+      q.premultiply(ease);
+      W.copy(pivotW).sub(pv.applyQuaternion(q));
+    }
     const prev = this.prevElbow[side];
     if (prev) E = prev.clone().lerp(E, 0.5);
     E = S.clone().add(E.clone().sub(S).setLength(UPPER_ARM));
@@ -280,6 +317,8 @@ export class Avatar {
     const ph = this.prevHinge[side];
     if (h.lengthSq() < 1e-6 * u.lengthSq() * f.lengthSq()) h = ph ? ph.clone() : r.h.clone();
     h.normalize();
+    // Ease the elbow's bend axis between frames, so the forearm never snaps its twist.
+    if (ph) h = ph.clone().lerp(h, 0.35).normalize();
     this.prevHinge[side] = h.clone();
 
     const R0 = deltaQ(r.u, r.h, u, h);
@@ -297,7 +336,6 @@ export class Avatar {
     const handQ = q.clone().multiply(r.handInv);
     this.setWorld(B.wrist.bone, handQ.clone().multiply(B.wrist.q));
     const pts = handPoints(pose.shape);
-    const m = side === "L" ? -1 : 1;
     const seg = (chain, i) => {
       const a = chain[i], b = chain[i + 1];
       return new Vector3((b[0] - a[0]) * m, b[1] - a[1], b[2] - a[2]).normalize();
@@ -386,7 +424,7 @@ export class Avatar {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = 30 * Math.min(Math.max(1, 0.95 / (w / h)), 1.5);
+    this.camera.fov = FOV * Math.min(Math.max(1, 0.95 / (w / h)), 1.5);
     this.camera.updateProjectionMatrix();
   }
 

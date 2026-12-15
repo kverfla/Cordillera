@@ -124,7 +124,9 @@ function resolveHand(spec, hand, mirror, other) {
     if (!at) throw new Error(`Unknown place ${spec.at}`);
     target = v3.add(toWorld(at), off);
   }
-  const pose = { side, pos: [0, 0, 0], q, shape };
+  // pivot: the contact spot in the hand frame, which the renderer keeps in place if it has to
+  // ease a wrist that would bend further than a wrist can.
+  const pose = { side, pos: [0, 0, 0], q, shape, pivot: contactPoint(spec.touch || "center", handPoints(shape)) };
   const c = poseContact(pose, spec.touch || "center"); // where that spot sits with the wrist at 0
   pose.pos = v3.sub(target, c);
   return pose;
@@ -200,7 +202,8 @@ function lerpPose(a, b, u, arc) {
     const bulge = Math.min(dist * 0.35, 0.09) * 4 * u * (1 - u);
     pos = v3.add(pos, [0, 0, bulge]);
   }
-  return { side: a.side, pos, q: slerp(a.q, b.q, u), shape: lerpShape(a.shape, b.shape, u) };
+  const pivot = a.pivot.map((x, i) => x + (b.pivot[i] - x) * u);
+  return { side: a.side, pos, q: slerp(a.q, b.q, u), shape: lerpShape(a.shape, b.shape, u), pivot };
 }
 
 export function sample(tl, t) {
