@@ -10,6 +10,7 @@ Freely licensed photos from Wikimedia Commons, resized to 720 px. Each is shown 
 | acropora-palmata-alligator-reef-20230711.jpg | Alligator Reef | Jstuby | CC0 | https://commons.wikimedia.org/wiki/File:Acropora_palmata_Alligator_Reef_20230711.jpg |
 | aerial-shot-of-hillsboro-inlet-lighthouse.jpg | Hillsboro Ledge | Yanjipy | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Aerial_Shot_of_Hillsboro_Inlet_Lighthouse.jpg |
 | another-crazy-day-in-paradise-7791082090.jpg | Anchor Wall, Radar Reef, Reef (Cayman Brac), Snapper Reef, Tiara Reef | Serge Melki from Indianapolis, USA | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Another_crazy_day_in_paradise_(7791082090).jpg |
+| army-mine-planter-colonel-albert-todd.jpg | Lotus wreck | Unknown author (U.S. Army) | Public domain | https://commons.wikimedia.org/wiki/File:US_Army_mine_planter_Colonel_Albert_Todd,_Under_Steam,_cropped.jpg |
 | bastion-and-moat-with-moat-wall-6022110701.jpg | Fort Jefferson moat wall | Dry Tortugas NPS | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Bastion_and_Moat_with_Moat_wall_(6022110701).jpg |
 | bayport-3.jpg | Salt Spring (Bayport) | Sabart | Public domain | https://commons.wikimedia.org/wiki/File:Bayport_3.JPG |
 | benwood-28.jpg | Benwood wreck | Elkman | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Benwood-28.JPG |
@@ -40,6 +41,7 @@ Freely licensed photos from Wikimedia Commons, resized to 720 px. Each is shown 
 | fowey-rocks-lighthouse-from-within-18003631674.jpg | Fowey Rocks | Ines Hegedus-Garcia from Miami Shores, USA | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Fowey_Rocks_Lighthouse_from_within_(18003631674).jpg |
 | ginnie-springs-1.jpg | Ginnie Springs, Ginnie Springs – Ballroom, Ginnie Springs – Devil's Eye / Devil's Ear, Ginnie Springs – Little Devil | (WT-de) Mistoffeles | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Ginnie_Springs-1.jpg |
 | glassy-sweeper-fish-inside-cave-on-french-reef-key-largo-154.jpg | French Reef | Matt Kieffer from London, United Kingdom | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Glassy_Sweeper_Fish_inside_cave_on_French_Reef,_Key_Largo_(15458372801).jpg |
+| hydro-atlantic-dredge-delaware-1938.jpg | Hydro Atlantic wreck | U.S. Army Corps of Engineers | Public domain | https://commons.wikimedia.org/wiki/File:Delaware_hopper_dredge_-_USACE-p15141coll5-6292.jpeg |
 | ichetucknee-river-2.jpg | Ichetucknee Springs | Michael Rivera | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Ichetucknee_River_2.jpg |
 | image-peacock-springs-entrance.jpg | Peacock Springs – Peacock II, Peacock Springs – Peacock III | Walter Pickel | Public domain | https://commons.wikimedia.org/wiki/File:Image-Peacock_Springs_Entrance.jpg |
 | knobby-star-coral-hen-and-chickens-reef-1999.jpg | Hen and Chickens Reef | Jstuby | CC0 | https://commons.wikimedia.org/wiki/File:Knobby_Star_Coral_Hen_and_Chickens_Reef_1999.jpg |
@@ -51,4 +53,8 @@ Freely licensed photos from Wikimedia Commons, resized to 720 px. Each is shown 
 | statelibqld-1-148651-lofthus-ship.jpg | Lofthus wreck | Unknown | Public domain | https://commons.wikimedia.org/wiki/File:StateLibQld_1_148651_Lofthus_(ship).jpg |
 | suwanee-river-panoramio.jpg | Edwards Spring | jesseasmith | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Suwanee_River_-_panoramio.jpg |
 | svii-camera-system-at-grecian-rocks.jpg | Grecian Rocks | NOAA (Maya Walton) | Public domain | https://commons.wikimedia.org/wiki/File:SVII_camera_system_at_Grecian_Rocks.jpg |
+| uscgc-bibb-wpg-31.jpg | USCGC Bibb wreck | USCG Historian’s Office | Public domain | https://commons.wikimedia.org/wiki/File:USCGC_Bibb_WPG-31.jpg |
+| usns-general-hoyt-s-vandenberg-t-agm-10.jpg | USNS Vandenberg wreck | U.S. Navy | Public domain | https://commons.wikimedia.org/wiki/File:USNS_Hoyt_S._Vandenberg_(T-AGM-10)_b%26w.jpg |
+| uss-spiegel-grove-lsd-32.jpg | Spiegel Grove wreck | U.S. Navy | Public domain | https://commons.wikimedia.org/wiki/File:USS_Spiegel_Grove_LSD-32.jpg |
 | weeki-wachee-mermaid-2015.jpg | Weeki Wachee Spring | Robin Wendell | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Weeki_Wachee_mermaid_2015.jpg |
+| yacht-mizpah-uss-mizpah-py-29.jpg | Mispah wreck | Stephen Morgan Etnier (cropped) | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:USS_Mizpah_(PY-29)_prior_to_conversion.jpg |
