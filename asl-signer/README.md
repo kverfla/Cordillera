@@ -1,5 +1,7 @@
 # ASL Signer
 
+![The avatar signing a sentence](screenshots/preview.png)
+
 Speak a sentence in English and a 3D avatar signs it in American Sign Language (ASL).
 It's a static web app with no build step and no server: open `index.html` from any static
 host over HTTPS (e.g. GitHub Pages: `https://<owner>.github.io/<repo>/asl-signer/`).
