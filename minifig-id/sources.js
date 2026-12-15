@@ -2,37 +2,57 @@
 // builders for BrickLink, Brickset and Rebrickable pages, and photo resizing.
 // Name search uses the bundled catalog in catalog.js.
 
-const BRICKOGNIZE_URL = "https://api.brickognize.com/predict/figs/";
+const BRICKOGNIZE = "https://api.brickognize.com/predict";
 
 /**
- * Send a photo to Brickognize's minifigure recognizer.
- * Returns candidates in the app's common shape, best first.
+ * Brickognize's photo search. It ranks catalog items by how much they look like
+ * the photo, so every candidate it returns is a look-alike, best first.
+ * `what` is "figs" (whole minifigures) or "parts". Returns { items, box }, where
+ * box is the object Brickognize found, in the image's pixels.
  */
-export async function brickognizeSearch(blob, { signal } = {}) {
+export async function brickognizeSearch(blob, { what = "figs", topK = 30, minScore = 0.2, signal } = {}) {
   const form = new FormData();
   form.append("query_image", blob, "photo.jpg");
-  const res = await fetch(BRICKOGNIZE_URL, { method: "POST", body: form, signal });
+  const url = `${BRICKOGNIZE}/${what}/?top_k_items=${topK}&min_similarity_items=${minScore}`;
+  const res = await fetch(url, { method: "POST", body: form, signal });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Brickognize answered ${res.status}${text ? `: ${text.slice(0, 200)}` : ""}`);
   }
   const data = await res.json();
-  const items = Array.isArray(data.items) ? data.items : [];
-  return items.map((item) => {
+  const items = (Array.isArray(data.items) ? data.items : []).map((item) => {
     const sites = Array.isArray(item.external_sites) ? item.external_sites : [];
     const bl = sites.find((s) => /bricklink/i.test(s.name || s.url || ""));
+    const isPart = item.type === "part" || what === "parts";
     return {
-      key: `bl:${item.id}`,
+      key: isPart ? `bl:P:${item.id}` : `bl:${item.id}`, // figure keys unchanged, so saved figures still match
+      kind: isPart ? partKind(item.category) : "fig",
       source: "Brickognize",
       bricklinkId: item.id || null,
       rebrickableId: null,
-      name: item.name || item.id || "Unknown figure",
-      imageUrl: item.img_url || bricklinkImage(item.id),
+      name: item.name || item.id || (isPart ? "Unknown part" : "Unknown figure"),
+      imageUrl: item.img_url || (isPart ? null : bricklinkImage(item.id)),
       score: typeof item.score === "number" ? item.score : null,
       category: item.category || null,
       bricklinkUrl: bl?.url || null,
     };
   });
+  const b = data.bounding_box;
+  const box = b && [b.left, b.upper, b.right, b.lower].every(Number.isFinite)
+    ? { x0: b.left, y0: b.upper, x1: b.right, y1: b.lower, width: b.image_width, height: b.image_height }
+    : null;
+  return { items, box };
+}
+
+/** BrickLink's part category -> the app's part kind ("part" for anything else). */
+export function partKind(category = "") {
+  const c = String(category);
+  if (/Torso/i.test(c)) return "torso";
+  if (/Minifigure, (Legs|Hips)/i.test(c)) return "legs";
+  if (/Headgear|Hair/i.test(c)) return "headgear";
+  if (/Minifigure, Head/i.test(c)) return "head";
+  if (/Minifigure|Utensil|Weapon/i.test(c)) return "accessory";
+  return "part";
 }
 
 export function bricklinkImage(id) {
@@ -59,6 +79,7 @@ export function shortName(name = "") {
  * - With neither, search by the character name.
  */
 export function catalogLinks(c) {
+  if (c.kind && c.kind !== "fig") return partLinks(c);
   if (c.bricklinkId) {
     const id = encodeURIComponent(c.bricklinkId);
     return [
@@ -86,6 +107,32 @@ export function catalogLinks(c) {
   return links;
 }
 
+/** Links for a part: its catalog pages, and the minifigures it comes in. */
+function partLinks(c) {
+  if (c.bricklinkId) {
+    const id = encodeURIComponent(c.bricklinkId);
+    return [
+      { label: "BrickLink", url: c.bricklinkUrl || `https://www.bricklink.com/v2/catalog/catalogitem.page?P=${id}` },
+      { label: "Minifigures with it", hint: "BrickLink", url: `https://www.bricklink.com/catalogItemIn.page?P=${id}&in=M` },
+      { label: "Rebrickable", url: `https://rebrickable.com/search/?show_printed=on&search_type=part&q=${encodeURIComponent(shortPartName(c.name))}` },
+    ];
+  }
+  const q = encodeURIComponent(shortPartName(c.name));
+  return [
+    {
+      label: "Rebrickable",
+      url: c.rebrickableUrl ||
+        (c.rebrickableId ? `https://rebrickable.com/parts/${encodeURIComponent(c.rebrickableId)}/` : `https://rebrickable.com/search/?show_printed=on&search_type=part&q=${q}`),
+    },
+    { label: "BrickLink", url: `https://www.bricklink.com/v2/search.page?q=${q}#T=P` },
+  ];
+}
+
+/** "Torso, Bunny Suit with Pink Tummy / Tail Print, White Arms" -> "Torso Bunny Suit with Pink Tummy" */
+function shortPartName(name = "") {
+  return String(name).split(/\s+\/\s+|,\s*(?=[A-Z][a-z]+ (Arms|Hands)\b)/)[0].replace(/,/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
 /**
  * Decode a photo once. Keeps a large copy for cropping single figures out of a
  * group photo, and a 1280 px JPEG of the whole photo for searching and display.
@@ -100,8 +147,8 @@ export async function preparePhoto(file, maxSide = 1280) {
 }
 
 /**
- * Crop one figure out of a prepared photo. `box` is {x0, y0, x1, y1} in the
- * 1280 px photo's pixels; a little margin is added around it.
+ * Crop one figure (or part) out of a prepared photo or an earlier crop. `box`
+ * is {x0, y0, x1, y1} in that image's pixels; a little margin is added around it.
  */
 export function cropPhoto(photo, box, { margin = 0.08, maxSide = 1024 } = {}) {
   const k = photo.full.width / photo.width;
@@ -118,7 +165,9 @@ export function cropPhoto(photo, box, { margin = 0.08, maxSide = 1024 } = {}) {
   canvas.width = Math.max(1, Math.round(sw * scale));
   canvas.height = Math.max(1, Math.round(sh * scale));
   canvas.getContext("2d").drawImage(photo.full, x0, y0, sw, sh, 0, 0, canvas.width, canvas.height);
-  return encode(canvas);
+  const crop = encode(canvas);
+  crop.full = canvas; // so a crop can be cropped again (a figure's torso)
+  return crop;
 }
 
 function drawScaled(source, width, height, maxSide) {

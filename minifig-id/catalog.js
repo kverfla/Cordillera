@@ -29,7 +29,13 @@ function index(data) {
       setText: sets.map((s) => s.toLowerCase()),
     };
   });
-  return { built: data.built, figs };
+  const byNum = new Map(data.figs.map((f, i) => [f[0], figs[i]]));
+  return { built: data.built, figs, byNum };
+}
+
+/** A catalog figure by the number in its fig-NNNNNN id. */
+export function figByNumber(cat, num) {
+  return cat.byNum.get(num) || null;
 }
 
 function normalize(s) {

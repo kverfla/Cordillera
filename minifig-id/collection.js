@@ -37,8 +37,9 @@ export function isCloud() {
 
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Is this candidate (or the same figure under another id) already in the collection? */
+/** Is this candidate (or the same figure or part under another id) already in the collection? */
 export function find(c, among = items) {
+  const kind = c.kind || "fig";
   const bl = c.bricklinkId?.toLowerCase();
   const rb = c.rebrickableId?.toLowerCase();
   const name = norm(c.name);
@@ -46,9 +47,10 @@ export function find(c, among = items) {
     among.find(
       (s) =>
         s.key === c.key ||
-        (bl && s.bricklinkId?.toLowerCase() === bl) ||
-        (rb && s.rebrickableId?.toLowerCase() === rb) ||
-        (name && norm(s.name) === name),
+        ((s.kind || "fig") === kind &&
+          ((bl && s.bricklinkId?.toLowerCase() === bl) ||
+            (rb && s.rebrickableId?.toLowerCase() === rb) ||
+            (name && norm(s.name) === name))),
     ) || null
   );
 }
@@ -60,6 +62,7 @@ export function has(c) {
 export function entryFor(c) {
   return {
     key: c.key,
+    kind: c.kind || "fig",
     name: c.name,
     imageUrl: c.imageUrl || null,
     source: c.source || null,

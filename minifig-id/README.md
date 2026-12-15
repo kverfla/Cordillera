@@ -1,6 +1,7 @@
 # Minifig ID
 
-A static web app that identifies a LEGO minifigure from a photo and links it to
+A static web app that identifies a LEGO minifigure, or a single minifigure part
+such as a torso, from a photo and links it to
 BrickLink, Brickset and Rebrickable. There's no build step and no server: open
 `index.html` from any static host (e.g. GitHub Pages).
 
@@ -36,23 +37,35 @@ which need developer accounts.
 
 1. **Photo search (no key needed):** the photo is shrunk to 1280 px and sent to
    [Brickognize](https://brickognize.com), a free image recognizer indexed on the
-   BrickLink catalog. It returns look-alike figures with BrickLink IDs
-   (e.g. `sw0001a`) and similarity scores.
-2. **Claude visual check (optional, Claude API key):** Claude Opus 5.5 sees your photo
+   BrickLink catalog. It returns up to 30 look-alike figures with BrickLink IDs
+   (e.g. `sw0001a`), ranked by how similar they look.
+2. **Torso look-alikes:** when the figure stands upright, its torso (the band
+   from about a third to three-fifths of the way down) is cropped and searched
+   too. Figures whose torso looks like this one are added with a "Similar torso"
+   flag.
+3. **Claude visual check (optional, Claude API key):** Claude Opus 5.5 sees your photo
    next to each candidate's catalog picture. It ranks them as exact match,
    other version of the same character, or different, and explains the printed
-   details that separate near-identical variants. It also suggests catalog search
-   terms.
-3. **Catalog follow-up (with Claude):** if Claude isn't at least 75% sure of any
-   candidate, its search terms run against the bundled minifig catalog (below).
-   New candidates go back to Claude for a second ranking.
+   details that separate near-identical variants. It judges the 10 best
+   look-alikes and the 4 best torso look-alikes.
 
-Photo-search look-alikes are joined by figures with similar names from the
-built-in catalog, so each figure gets a shortlist. The best 5 show first, and
+Every result comes from image similarity, not from matching names. The best 5
+show first, and
 "Show more" lists the rest. Tap **This is it** on the right one to add it to **My
 collection** (kept in this browser). Results already in your collection carry a
 green "In your collection" flag, in photo results and name search alike.
 Confidence is coloured green from 90%, orange from 75 to 89% and red below 75%.
+
+**Parts:** choose what the photo shows first: Whole minifigure, Torso, Legs, Head,
+Hair & headgear, Accessory, or Other part. A part photo goes to Brickognize's
+parts recognizer (up to 50 look-alikes), and results are limited to that kind of
+part using BrickLink's category. If none is of that kind, the closest parts of
+any kind are shown with a note. For a torso, the minifigures with a similar-looking
+torso are listed under the matches. Part results link to the BrickLink part page,
+BrickLink's list of minifigures with that part, and a Rebrickable search. Claude
+gets a part-specific prompt. Picked parts go into My collection, marked "Part".
+Marking boxes works the same way. For a part still on a figure, a tight box
+around just that part gives the best results.
 
 **Several figures in one photo:** tap "Mark figures" and drag a box around each
 figure, or, with a Claude key, "Find figures automatically". Each box is cropped
@@ -74,7 +87,21 @@ Firebase console before sync works.
 
 ## Name search
 
-Name search needs no key and works offline. It runs in the browser over
+Choose Minifigures, or a kind of part (Torsos, Legs, Heads, Hair & headgear,
+Accessories, All parts).
+
+**Parts:** `data/parts.json` holds the 18,765 parts that appear in at least one
+minifigure (torsos, legs, heads, headgear and accessories), with colours, a
+picture and the figures each one comes in (741 KB gzipped, loaded only when you
+search parts). Search by print, colour or part number ("bunny suit", "dark blue",
+"3626c"). "Used in N minifigures" opens the figures with that part. Rebuild it
+from `parts`, `part_categories`, `inventories`, `inventory_parts` and `colors`:
+
+```sh
+python3 tools/build-parts.py <that folder>
+```
+
+**Minifigures:** name search needs no key and works offline. It runs in the browser over
 `data/catalog.json`, which holds all 17,421 minifigs from Rebrickable's free
 data downloads, with their themes, years and sets (311 KB gzipped). Type a
 character, theme, year or set number ("luke hoth", "series 7 bunny", "75192"),
@@ -108,10 +135,11 @@ deployment, move the Claude call behind a small server.
 
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
-- `sources.js`: Brickognize client, catalog link builders, photo resizing and cropping
+- `sources.js`: Brickognize client (figures and parts), catalog link builders, photo resizing and cropping
 - `collection.js`: the user's collection (on the device, or in the account when signed in) and the "already identified" check
 - `sync.js`, `firebase-config.js`, `vendor/firebase-13.4.0/`: sign-in and sync (Firebase compat SDK 13.4.0, same build as the Dive log)
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)
+- `parts.js` + `data/parts.json`: the bundled minifigure parts search (`tools/build-parts.py` builds the data)
 - `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
 - `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline
 - `claude.js`: the Claude call (structured JSON output, refusal fallback, retries without catalog images if Claude can't fetch them)
