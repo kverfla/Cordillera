@@ -549,7 +549,7 @@ export const SIGNS = {
   },
   THIRSTY: {
     f: [
-      { R: { hs: "1", at: "neck", touch: "index", off: [0, 0.035, 0.016], palm: "fwd", fing: "up" } },
+      { R: { hs: "1", at: "neck", touch: "index", off: [0, 0.035, 0.016], palm: "fwd", fing: [0, 1, -0.5] } },
       { d: 0.45, R: { off: [0, -0.03, 0.02] } },
     ],
   },
@@ -588,7 +588,7 @@ export const SIGNS = {
   },
   CAT: {
     f: [
-      { R: { hs: "F", at: "cheek", touch: "index", off: [-0.01, -0.015, 0.006], palm: "fwd", fing: "out+up" } },
+      { R: { hs: "F", at: "cheek", touch: "index", off: [-0.01, -0.015, 0.012], palm: "fwd", fing: [0.8, 1, 0.5] } },
       ...rep(2, [{ d: 0.22, R: { off: [0.07, -0.015, 0.03] } }, { d: 0.18, R: { off: [-0.02, -0.015, 0.006] } }]),
     ],
   },

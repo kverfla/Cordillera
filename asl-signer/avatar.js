@@ -1,249 +1,232 @@
-// The signing avatar: a stylised person drawn with three.js. Hands are posed by pose.js; the
-// arms follow by inverse kinematics, picking the elbow that keeps the wrist straight and the
-// elbow low and clear of the body.
+// The signing avatar: a rigged MakeHuman character (models/signer.glb) whose skeleton is driven
+// by the sign solver.
+//
+// Each frame the solver gives, per hand, a wrist position, a hand orientation and a handshape
+// (see pose.js / hands.js). Here that becomes bone rotations:
+//  - arm: a two-bone solve picks the elbow, then the upper arm and forearm are turned rigidly
+//    onto shoulder->elbow and elbow->wrist, with forearm twist shared by the two forearm bones;
+//  - hand: the wrist bone takes the solver's hand orientation;
+//  - fingers: every finger bone is aimed along the matching segment of the solver's hand
+//    skeleton, whose proportions were measured from this model.
+// Faces: eyebrows (bone offsets), blinks and eye movement, plus head nods, shakes and tilts.
 
 import {
-  Scene, PerspectiveCamera, WebGLRenderer, Mesh, Group, MeshStandardMaterial, SphereGeometry,
-  CylinderGeometry, LatheGeometry, TorusGeometry, BoxGeometry, Vector2, Vector3, Quaternion,
-  HemisphereLight, DirectionalLight, DoubleSide, SRGBColorSpace, ACESFilmicToneMapping, OrbitControls, RoundedBoxGeometry,
+  Scene, PerspectiveCamera, WebGLRenderer, Vector3, Quaternion, Matrix4, Euler, Color,
+  HemisphereLight, DirectionalLight, PMREMGenerator, MeshPhysicalMaterial,
+  SRGBColorSpace, ACESFilmicToneMapping, PCFSoftShadowMap, DoubleSide,
+  OrbitControls, RoomEnvironment, GLTFLoader,
 } from "./vendor/three-r187.min.js";
-import { NOSE, SHOULDER, UPPER_ARM, FOREARM, TORSO, TORSO_DEPTH, HEAD_DEPTH, headRadius, headShift, faceZ } from "./body.js";
-import { FINGERS, FINGER_RADIUS, PALM, handPoints } from "./hands.js";
-import { handWorldPoint } from "./pose.js";
+import { MODEL, UPPER_ARM, FOREARM } from "./body.js";
+import { FINGERS, handPoints } from "./hands.js";
 
-const UP = new Vector3(0, 1, 0);
 const V = (a) => new Vector3(a[0], a[1], a[2]);
-const W = (a) => new Vector3(-a[0], a[1], a[2]); // signer coordinates -> world
+const ID = new Quaternion();
+const FINGER_BONE = { index: 2, middle: 3, ring: 4, pinky: 5 };
 
-const SKIN = 0xc98e6b;
-const SHIRT = 0x23304a;
+// Rotation whose local +Y is `a` and local +X lies toward `r`.
+function frameQ(a, r) {
+  const y = a.clone().normalize();
+  const x = r.clone().addScaledVector(y, -r.dot(y)).normalize();
+  const z = new Vector3().crossVectors(x, y);
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+}
+// The rotation that carries the pair (aRest, rRest) onto (aNow, rNow).
+const deltaQ = (aRest, rRest, aNow, rNow) => frameQ(aNow, rNow).multiply(frameQ(aRest, rRest).invert());
 
 export class Avatar {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const r = (this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true }));
+    r.outputColorSpace = SRGBColorSpace;
+    r.toneMapping = ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.05;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = PCFSoftShadowMap;
 
     this.scene = new Scene();
+    const pmrem = new PMREMGenerator(r);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.6;
+
     this.camera = new PerspectiveCamera(30, 1, 0.05, 20);
-    this.home = { pos: new Vector3(0, 1.38, 1.8), target: new Vector3(0, 1.285, 0.08) };
+    this.home = { pos: new Vector3(0, 1.45, 1.95), target: new Vector3(0, 1.335, 0.08) };
     this.camera.position.copy(this.home.pos);
+    const c = (this.controls = new OrbitControls(this.camera, canvas));
+    c.target.copy(this.home.target);
+    c.enablePan = false;
+    c.enableDamping = true;
+    c.minDistance = 0.6;
+    c.maxDistance = 3;
+    c.minAzimuthAngle = -1.3;
+    c.maxAzimuthAngle = 1.3;
+    c.minPolarAngle = 0.9;
+    c.maxPolarAngle = 2.0;
+    c.update();
 
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.target.copy(this.home.target);
-    this.controls.enablePan = false;
-    this.controls.enableDamping = true;
-    this.controls.minDistance = 0.9;
-    this.controls.maxDistance = 3;
-    this.controls.minAzimuthAngle = -1.3;
-    this.controls.maxAzimuthAngle = 1.3;
-    this.controls.minPolarAngle = 0.9;
-    this.controls.maxPolarAngle = 2.0;
-    this.controls.update();
-
-    const hemi = new HemisphereLight(0xffffff, 0x8a7a6a, 1.5);
-    const key = new DirectionalLight(0xffffff, 1.7);
-    key.position.set(-0.8, 2.6, 2.2);
-    const rim = new DirectionalLight(0xbcd4ff, 0.7);
-    rim.position.set(1.2, 2.0, -1.5);
-    this.scene.add(hemi, key, rim);
-
-    this.skin = new MeshStandardMaterial({ color: SKIN, roughness: 0.62 });
-    this.shirt = new MeshStandardMaterial({ color: SHIRT, roughness: 0.85 });
-    this.buildBody();
-    this.hands = { R: this.buildHand("R"), L: this.buildHand("L") };
-    this.arms = { R: this.buildArm(), L: this.buildArm() };
+    this.lights();
     this.prevElbow = { R: null, L: null };
-    this.face = { brows: 0, nod: 0, shake: 0, smile: 0.25, tilt: 0 };
-    this.blink = { next: 2, t: -1 };
+    this.prevHinge = { R: null, L: null };
+    this.face = { brows: 0, nod: 0, shake: 0, tilt: 0 };
+    this.blink = { next: 1.5, t: -1 };
+    this.gaze = { x: 0, y: 0, tx: 0, ty: 0, next: 1 };
+    this.pose = null;
+    this.loaded = false;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+
+    const note = document.createElement("div");
+    note.className = "stage-loading";
+    note.textContent = "Loading the signer…";
+    canvas.parentElement.append(note);
+    this.ready = new GLTFLoader().loadAsync(MODEL.url).then(
+      (gltf) => { this.setup(gltf.scene); note.remove(); },
+      (err) => { note.textContent = "The signer could not be loaded. Check your connection and reload."; throw err; },
+    );
   }
 
-  resize() {
-    const el = this.canvas.parentElement;
-    const w = el.clientWidth, h = el.clientHeight;
-    if (!w || !h) return;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    // Narrow screens: step back so both hands stay in frame.
-    this.camera.fov = 32 * Math.min(Math.max(1, 0.95 / (w / h)), 1.5);
-    this.camera.updateProjectionMatrix();
+  lights() {
+    const s = this.scene;
+    s.add(new HemisphereLight(0xfff4ea, 0x6f6458, 0.5));
+    const key = new DirectionalLight(0xfff1e4, 2.4);
+    key.position.set(-0.9, 2.6, 2.3);
+    key.target.position.set(0, 1.3, 0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -0.6, right: 0.6, top: 0.65, bottom: -0.6, near: 1.5, far: 5 });
+    key.shadow.bias = -0.0003;
+    key.shadow.normalBias = 0.01;
+    s.add(key, key.target);
+    const fill = new DirectionalLight(0xe6efff, 0.7);
+    fill.position.set(1.6, 1.6, 1.8);
+    s.add(fill);
+    const rim = new DirectionalLight(0xdfe9ff, 1.5);
+    rim.position.set(1.0, 2.2, -1.8);
+    s.add(rim);
+    const rim2 = new DirectionalLight(0xffe6d6, 0.9);
+    rim2.position.set(-1.4, 1.8, -1.2);
+    s.add(rim2);
   }
 
-  resetView() {
-    this.camera.position.copy(this.home.pos);
-    this.controls.target.copy(this.home.target);
-    this.controls.update();
+  // ---- Model setup ----------------------------------------------------------------------------
+
+  setup(root) {
+    root.scale.setScalar(MODEL.scale);
+    root.position.fromArray(MODEL.offset);
+    this.scene.add(root);
+    this.root = root;
+
+    this.bones = {};
+    root.traverse((o) => {
+      if (o.isBone) this.bones[o.name] = o;
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false; // bounds are computed at rest, and the arms move a long way
+      o.material = this.material(o.material);
+    });
+    root.updateMatrixWorld(true);
+
+    this.rest = {};
+    for (const s of ["R", "L"]) this.rest[s] = this.measureArm(s);
+    const b = (n) => this.bone(n);
+    this.headChain = ["neck02", "neck03", "head"].map((n) => ({ bone: b(n), q: this.wq(b(n)) }));
+    this.headRest = this.wq(b("head"));
+    this.eyes = ["eye.R", "eye.L"].map((n) => ({ bone: b(n), q: this.wq(b(n)) }));
+    this.browBones = ["oculi01", "oculi02"].flatMap((n) =>
+      ["R", "L"].map((s) => ({ bone: b(`${n}.${s}`), pos: b(`${n}.${s}`).position.clone(), inner: n === "oculi01", side: s })));
+    this.lids = ["R", "L"].map((s) => ({ up: b(`orbicularis03.${s}`), lo: b(`orbicularis04.${s}`) }))
+      .map((l) => ({ ...l, upQ: l.up.quaternion.clone(), loQ: l.lo.quaternion.clone() }));
+
+    this.loaded = true;
+    if (this.pose) this.setPose(this.pose);
   }
 
-  // ---- Building -----------------------------------------------------------------------------
+  // glTF names lose their dots ("upperarm01.R" -> "upperarm01R").
+  bone(name) {
+    const b = this.bones[name.replace(/\./g, "")];
+    if (!b) throw new Error(`The model has no bone ${name}`);
+    return b;
+  }
+  wp(bone) { return bone.getWorldPosition(new Vector3()); }
+  wq(bone) { return bone.getWorldQuaternion(new Quaternion()); }
 
-  ellipsoid(e, mat, seg = 32) {
-    const m = new Mesh(new SphereGeometry(1, seg, Math.round(seg * 0.75)), mat);
-    m.position.copy(W(e.c));
-    m.scale.set(e.r[0], e.r[1], e.r[2]);
+  // Give a bone a world-space orientation.
+  setWorld(bone, q) {
+    const pq = bone.parent.getWorldQuaternion(new Quaternion());
+    bone.quaternion.copy(pq.invert().multiply(q));
+    bone.updateMatrixWorld(true);
+  }
+
+  material(m) {
+    const n = m.name;
+    if (/body/.test(n)) {
+      return new MeshPhysicalMaterial({
+        name: n, map: m.map, normalMap: m.normalMap, roughness: 0.58,
+        sheen: 0.3, sheenRoughness: 0.5, sheenColor: new Color(0xff9e80),
+        clearcoat: 0.04, clearcoatRoughness: 0.6,
+      });
+    }
+    if (/suit/.test(n)) {
+      return new MeshPhysicalMaterial({
+        name: n, color: 0x1c2436, normalMap: m.normalMap, roughness: 0.86,
+        sheen: 0.5, sheenRoughness: 0.8, sheenColor: new Color(0x3d4a66),
+      });
+    }
+    // Hair, brows, lashes and eyes are cut out of their textures' alpha.
+    m.transparent = false;
+    m.depthWrite = true;
+    m.alphaTest = /eyebrow|eyelash/.test(n) ? 0.25 : 0.4;
+    m.alphaToCoverage = true;
+    if (/ponytail|hair|eyebrow|eyelash/.test(n)) m.side = DoubleSide;
+    if (/ponytail|hair/.test(n)) m.roughness = 0.55;
+    if (/high-poly|eye/.test(n) && !/eyebrow|eyelash/.test(n)) { m.roughness = 0.15; m.color.setRGB(0.82, 0.74, 0.7); }
     return m;
   }
 
-  buildBody() {
-    const torso = new Mesh(new LatheGeometry(TORSO.map(([r, y]) => new Vector2(r, y)), 40), this.shirt);
-    torso.scale.z = TORSO_DEPTH;
-    const neck = new Mesh(new CylinderGeometry(0.044, 0.05, 0.14, 24), this.skin);
-    neck.position.set(0, 1.47, -0.005);
-    const collar = new Mesh(new TorusGeometry(0.052, 0.012, 10, 28), this.shirt);
-    collar.rotation.x = Math.PI / 2;
-    collar.scale.set(1, 0.85, 1);
-    collar.position.set(0, 1.448, 0.0);
-    this.scene.add(torso, neck, collar);
+  // Rest-pose measurements of one arm and hand, in world space.
+  measureArm(s) {
+    const b = (n) => this.bone(`${n}.${s}`);
+    const r = { bones: {} };
+    const keep = (n) => { const bone = b(n); r.bones[n] = { bone, q: this.wq(bone) }; return bone; };
+    ["upperarm01", "upperarm02", "lowerarm01", "lowerarm02", "wrist"].forEach(keep);
+    const S = this.wp(b("upperarm01")), E = this.wp(b("lowerarm01")), W = this.wp(b("wrist"));
+    r.u = E.clone().sub(S);
+    r.f = W.clone().sub(E);
+    r.h = new Vector3().crossVectors(r.u, r.f).normalize();
 
-    for (const s of [1, -1]) {
-      const sh = new Mesh(new SphereGeometry(0.05, 24, 18), this.shirt);
-      sh.position.set(-s * SHOULDER[0], SHOULDER[1] - 0.004, SHOULDER[2]);
-      this.scene.add(sh);
-    }
+    // The hand frame of hands.js: +Y wrist to middle knuckle, +X toward the thumb (mirrored on
+    // the left hand, as the solver's left-hand frame is), +Z out of the palm.
+    const Y = this.wp(b("finger3-1")).sub(W).normalize();
+    const across = this.wp(b("finger2-1")).sub(this.wp(b("finger5-1")));
+    if (s === "L") across.negate();
+    const X = across.addScaledVector(Y, -across.dot(Y)).normalize();
+    const Z = new Vector3().crossVectors(X, Y);
+    r.hand = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(X, Y, Z));
+    r.handInv = r.hand.clone().invert();
+    r.t = X.clone(); // forearm twist reference
 
-    // Head: everything that nods and shakes hangs off a pivot at the top of the neck.
-    this.head = new Group();
-    this.head.position.set(0, 1.47, 0);
-    this.scene.add(this.head);
-    const add = (m) => { m.position.y -= 1.47; this.head.add(m); return m; };
-    add(new Mesh(this.headGeometry(1, 1.474, 1.734), this.skin));
-    add(this.ellipsoid(NOSE, this.skin, 16));
-
-    // Hair: a slightly larger copy of the head, cut along a hairline that rises toward the
-    // forehead. Vertices below the line fold inside the head, out of sight.
-    const hairMat = new MeshStandardMaterial({ color: 0x2b1d14, roughness: 0.9, side: DoubleSide });
-    const hairGeo = this.headGeometry(1.055, 1.5, 1.734);
-    const hp = hairGeo.attributes.position;
-    for (let i = 0; i < hp.count; i++) {
-      const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i);
-      const r = headRadius(y) * 1.055 * HEAD_DEPTH || 1;
-      const front = Math.max(-1, Math.min(1, (z - headShift(y)) / r));
-      const cut = front > 0 ? 1.618 + 0.05 * front ** 1.5 : 1.618 + 0.075 * front;
-      if (y < cut) hp.setXYZ(i, x * 0.85, Math.max(y, cut - 0.004), z * 0.85);
-    }
-    hairGeo.computeVertexNormals();
-    add(new Mesh(hairGeo, hairMat));
-
-    for (const s of [1, -1]) {
-      const ear = new Mesh(new SphereGeometry(1, 16, 12), this.skin);
-      ear.scale.set(0.011, 0.026, 0.017);
-      ear.position.set(s * (headRadius(1.6) + 0.002), 1.598, headShift(1.6) - 0.006);
-      add(ear);
-    }
-
-    const white = new MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.4 });
-    const iris = new MeshStandardMaterial({ color: 0x3a2618, roughness: 0.3 });
-    const browMat = new MeshStandardMaterial({ color: 0x24170f, roughness: 0.9 });
-    const lip = new MeshStandardMaterial({ color: 0x9a4a42, roughness: 0.55 });
-    this.eyes = [];
-    this.brows = [];
-    for (const s of [1, -1]) {
-      const x = s * 0.032, y = 1.618;
-      const z = faceZ(x, y) - 0.006;
-      const eye = new Group();
-      eye.position.set(x, y - 1.47, z);
-      const ball = new Mesh(new SphereGeometry(0.0125, 20, 14), white);
-      ball.scale.set(1, 0.8, 0.6);
-      const pupil = new Mesh(new SphereGeometry(0.0068, 16, 12), iris);
-      pupil.position.z = 0.0062;
-      pupil.scale.set(1, 1, 0.5);
-      eye.add(ball, pupil);
-      this.head.add(eye);
-      this.eyes.push(eye);
-
-      const brow = new Mesh(new BoxGeometry(0.028, 0.0045, 0.006), browMat);
-      const by = 1.643;
-      brow.position.set(s * 0.034, by - 1.47, faceZ(s * 0.034, by) + 0.001);
-      brow.userData = { y: by - 1.47, s };
-      this.head.add(brow);
-      this.brows.push(brow);
-    }
-    this.mouth = new Mesh(new TorusGeometry(0.017, 0.0034, 8, 24, Math.PI), lip);
-    this.mouth.position.set(0, 1.552 - 1.47, faceZ(0, 1.548) - 0.001);
-    this.mouth.rotation.z = Math.PI;
-    this.head.add(this.mouth);
-  }
-
-  // The head lathe between heights y0 and y1, scaled by k, with its depth and jaw shift.
-  headGeometry(k, y0, y1) {
-    const pts = [];
-    for (let i = 0; i <= 40; i++) {
-      const y = y0 + ((y1 - y0) * i) / 40;
-      pts.push(new Vector2(Math.max(headRadius(y) * k, i === 0 || i === 40 ? 0 : 1e-4), y));
-    }
-    const g = new LatheGeometry(pts, 48);
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      pos.setZ(i, pos.getZ(i) * HEAD_DEPTH + headShift(y));
-    }
-    g.computeVertexNormals();
-    return g;
-  }
-
-  // A tapered rod, posed between two points every frame.
-  rod(r0, r1, mat, seg = 16) {
-    const m = new Mesh(new CylinderGeometry(r1, r0, 1, seg, 1, true), mat);
-    this.scene.add(m);
-    return m;
-  }
-  ball(r, mat, seg = 16) {
-    const m = new Mesh(new SphereGeometry(r, seg, Math.round(seg * 0.75)), mat);
-    this.scene.add(m);
-    return m;
-  }
-
-  buildArm() {
-    return {
-      upper: this.rod(0.05, 0.037, this.shirt, 20),
-      elbow: this.ball(0.037, this.shirt, 20),
-      fore: this.rod(0.037, 0.03, this.shirt, 20),
-      cuff: this.ball(0.031, this.shirt, 16),
-      wrist: this.ball(0.024, this.skin, 16),
+    // Each finger bone: its orientation and its direction, both in the hand frame.
+    r.fingers = [];
+    const add = (name, next, seg) => {
+      const bone = b(name);
+      const q = this.wq(bone);
+      const dir = next ? this.wp(b(next)).sub(this.wp(bone)) : new Vector3(0, 1, 0).applyQuaternion(q);
+      r.fingers.push({ bone, L: r.handInv.clone().multiply(q), dir: dir.applyQuaternion(r.handInv).normalize(), seg });
     };
-  }
-
-  buildHand() {
-    const h = { palm: new Mesh(new RoundedBoxGeometry(PALM.size[0], PALM.size[1], PALM.size[2], 3, 0.011), this.skin), fingers: {} };
-    this.scene.add(h.palm);
-    for (const n of [...FINGERS, "thumb"]) {
-      const r = FINGER_RADIUS[n];
-      const segs = n === "thumb" ? 2 : 3;
-      h.fingers[n] = {
-        rods: Array.from({ length: segs }, (_, i) => this.rod(r * (n === "thumb" && i === 0 ? 1.45 : 1 - i * 0.07), r * (n === "thumb" && i === 0 ? 1.05 : 0.93 - i * 0.07), this.skin, 12)),
-        joints: Array.from({ length: segs + 1 }, (_, i) => this.ball(r * (n === "thumb" && i === 0 ? 1.45 : 1 - i * 0.07), this.skin, 12)),
-      };
+    for (const n of FINGERS) {
+      const k = FINGER_BONE[n];
+      add(`metacarpal${k - 1}`, null, null);
+      add(`finger${k}-1`, `finger${k}-2`, [n, 0]);
+      add(`finger${k}-2`, `finger${k}-3`, [n, 1]);
+      add(`finger${k}-3`, null, [n, 2]);
     }
-    return h;
+    add("finger1-1", "finger1-2", ["thumb", 0]);
+    add("finger1-2", "finger1-3", ["thumb", 1]);
+    add("finger1-3", null, ["thumb", 1]);
+    return r;
   }
 
   // ---- Posing -------------------------------------------------------------------------------
-
-  placeRod(mesh, a, b) {
-    const d = new Vector3().subVectors(b, a);
-    const len = d.length();
-    mesh.position.copy(a).addScaledVector(d, 0.5);
-    mesh.quaternion.setFromUnitVectors(UP, d.divideScalar(len || 1));
-    mesh.scale.set(1, len, 1);
-  }
-
-  poseHand(h, pose) {
-    const pts = handPoints(pose.shape);
-    const q = new Quaternion(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
-    h.palm.position.copy(V(handWorldPoint(pose, PALM.c)));
-    h.palm.quaternion.copy(q);
-    for (const n of [...FINGERS, "thumb"]) {
-      const chain = pts[n].map((p) => V(handWorldPoint(pose, p)));
-      const f = h.fingers[n];
-      f.joints.forEach((j, i) => j.position.copy(chain[i]));
-      f.rods.forEach((r, i) => this.placeRod(r, chain[i], chain[i + 1]));
-    }
-  }
 
   // Two-bone IK. Of the circle of possible elbows, take the best-scoring one.
   solveElbow(side, S, Wr, handY) {
@@ -267,8 +250,9 @@ export class Avatar {
       let s = 0.5 * fa.dot(handY);
       s -= 3 * E.y;
       s -= 10 * Math.max(0, E.y - (S.y - 0.12));
-      if (E.z < 0.12) s -= 12 * Math.max(0, 0.17 - o);
-      s -= 6 * Math.max(0, o - 0.3);
+      s -= 4 * Math.max(0, E.y - (S.y - 0.22));
+      if (E.z < 0.12) s -= 12 * Math.max(0, 0.18 - o);
+      s -= 8 * Math.max(0, o - 0.27);
       s -= 5 * Math.max(0, -0.08 - E.z);
       if (prev) s -= 3 * E.distanceTo(prev);
       if (s > bestScore) { bestScore = s; best = E; }
@@ -277,56 +261,143 @@ export class Avatar {
   }
 
   poseArm(side, pose) {
-    const arm = this.arms[side];
-    const S = W(SHOULDER);
-    if (side === "L") S.x = -S.x;
-    const wrist = V(pose.pos);
+    const r = this.rest[side];
+    const B = r.bones;
     const q = new Quaternion(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
+    const W = V(pose.pos);
+    const S = this.wp(B.upperarm01.bone);
     const handY = new Vector3(0, 1, 0).applyQuaternion(q);
-    let E = this.solveElbow(side, S, wrist, handY);
+
+    let E = this.solveElbow(side, S, W, handY);
     const prev = this.prevElbow[side];
     if (prev) E = prev.clone().lerp(E, 0.5);
-    // Keep the bone lengths after smoothing.
-    E = S.clone().add(new Vector3().subVectors(E, S).setLength(UPPER_ARM));
+    E = S.clone().add(E.clone().sub(S).setLength(UPPER_ARM));
     this.prevElbow[side] = E.clone();
-    const wristReach = E.clone().add(new Vector3().subVectors(wrist, E).setLength(Math.min(FOREARM, E.distanceTo(wrist))));
-    this.placeRod(arm.upper, S, E);
-    arm.elbow.position.copy(E);
-    const cuffEnd = E.clone().lerp(wristReach, 0.9);
-    this.placeRod(arm.fore, E, cuffEnd);
-    arm.cuff.position.copy(cuffEnd);
-    arm.wrist.position.copy(wrist);
-  }
 
-  setPose(pose) {
-    for (const side of ["R", "L"]) {
-      this.poseArm(side, pose[side]);
-      this.poseHand(this.hands[side], pose[side]);
+    const u = E.clone().sub(S);
+    const f = W.clone().sub(E);
+    let h = new Vector3().crossVectors(u, f);
+    const ph = this.prevHinge[side];
+    if (h.lengthSq() < 1e-6 * u.lengthSq() * f.lengthSq()) h = ph ? ph.clone() : r.h.clone();
+    h.normalize();
+    this.prevHinge[side] = h.clone();
+
+    const R0 = deltaQ(r.u, r.h, u, h);
+    this.setWorld(B.upperarm01.bone, R0.clone().multiply(B.upperarm01.q));
+    this.setWorld(B.upperarm02.bone, R0.clone().multiply(B.upperarm02.q));
+
+    // Forearm: bend about the elbow, and twist toward the hand's thumb side.
+    const R1 = deltaQ(r.f, r.h, f, h);
+    const handX = new Vector3(1, 0, 0).applyQuaternion(q);
+    const Rt = deltaQ(r.f, r.t, f, handX);
+    this.setWorld(B.lowerarm01.bone, R1.clone().slerp(Rt, 0.45).multiply(B.lowerarm01.q));
+    this.setWorld(B.lowerarm02.bone, Rt.clone().multiply(B.lowerarm02.q));
+
+    // Hand and fingers.
+    const handQ = q.clone().multiply(r.handInv);
+    this.setWorld(B.wrist.bone, handQ.clone().multiply(B.wrist.q));
+    const pts = handPoints(pose.shape);
+    const m = side === "L" ? -1 : 1;
+    const seg = (chain, i) => {
+      const a = chain[i], b = chain[i + 1];
+      return new Vector3((b[0] - a[0]) * m, b[1] - a[1], b[2] - a[2]).normalize();
+    };
+    let last = ID;
+    for (const fb of r.fingers) {
+      let R = ID;
+      if (fb.seg) {
+        const [name, i] = fb.seg;
+        if (name === "thumb" && fb.bone.name.endsWith("3" + side)) R = last; // the thumb's last bone rides with the one before
+        else R = new Quaternion().setFromUnitVectors(fb.dir, seg(pts[name], i));
+      }
+      last = R;
+      this.setWorld(fb.bone, q.clone().multiply(R).multiply(fb.L));
     }
   }
 
-  // brows: -1 (furrowed, wh-question) .. 1 (raised, yes/no question); nod/shake: radians.
+  setPose(pose) {
+    this.pose = pose;
+    if (!this.loaded) return;
+    for (const side of ["R", "L"]) this.poseArm(side, pose[side]);
+  }
+
+  // brows: -1 (furrowed, wh-question) .. 1 (raised, yes/no question); nod/shake/tilt: radians.
   setFace(f) {
     Object.assign(this.face, f);
   }
 
-  render(dt, time) {
+  poseFace(dt, time) {
     const f = this.face;
-    this.head.rotation.set(f.nod + f.tilt, f.shake, 0);
-    for (const b of this.brows) {
-      b.position.y = b.userData.y + f.brows * 0.006;
-      b.rotation.z = b.userData.s * (f.brows < 0 ? f.brows * 0.28 : f.brows * 0.08);
+    // Head: the turn is shared down the neck.
+    const D = new Quaternion().setFromEuler(new Euler(f.nod + f.tilt, f.shake, 0, "YXZ"));
+    [0.25, 0.55, 1].forEach((k, i) => {
+      const { bone, q } = this.headChain[i];
+      this.setWorld(bone, ID.clone().slerp(D, k).multiply(q));
+    });
+    const head = this.wq(this.headChain[2].bone);
+    const scale = this.root.scale.x;
+
+    // Eyebrows: raised for yes/no questions, drawn down and together for wh-questions.
+    const up = Math.max(f.brows, 0), knit = Math.max(-f.brows, 0);
+    const headDelta = head.clone().multiply(this.headRest.clone().invert());
+    for (const b of this.browBones) {
+      const toMid = b.side === "R" ? 1 : -1; // world x toward the face's midline
+      // The inner brow bone hangs from the outer one, so its offset adds to the outer's.
+      // Offset in world space with the head at rest; turned with the head, then put in the
+      // bone's parent frame.
+      const d = new Vector3(
+        b.inner ? toMid * knit * 0.0028 : 0,
+        up * (b.inner ? 0.0012 : 0.0042) - knit * (b.inner ? 0.0026 : 0.0018),
+        b.inner ? knit * 0.001 : 0,
+      ).applyQuaternion(headDelta).divideScalar(scale);
+      const pq = this.wq(b.bone.parent).invert();
+      b.bone.position.copy(b.pos).add(d.applyQuaternion(pq));
     }
-    this.mouth.scale.set(1, 0.35 + f.smile * 0.9, 1);
-    // Blink now and then.
-    if (time > this.blink.next) { this.blink.t = 0; this.blink.next = time + 2.5 + Math.random() * 3; }
-    let open = 1;
+
+    // Blinks, and lids that open a touch with raised brows.
+    if (time > this.blink.next) { this.blink.t = 0; this.blink.next = time + 2.2 + Math.random() * 3.2; }
+    let close = 0;
     if (this.blink.t >= 0) {
       this.blink.t += dt;
-      open = Math.abs(1 - this.blink.t / 0.07);
-      if (this.blink.t > 0.14) { this.blink.t = -1; open = 1; }
+      close = Math.max(0, 1 - Math.abs(1 - this.blink.t / 0.075));
+      if (this.blink.t > 0.15) { this.blink.t = -1; close = 0; }
     }
-    for (const e of this.eyes) e.scale.y = Math.max(open, 0.08);
+    for (const l of this.lids) {
+      l.up.quaternion.copy(l.upQ).multiply(new Quaternion().setFromEuler(new Euler(up * 0.07 - knit * 0.06 - close * 0.62, 0, 0)));
+      l.lo.quaternion.copy(l.loQ).multiply(new Quaternion().setFromEuler(new Euler(-close * 0.18, 0, 0)));
+    }
+
+    // Small eye movements.
+    if (time > this.gaze.next) {
+      this.gaze.tx = (Math.random() - 0.5) * 0.12;
+      this.gaze.ty = (Math.random() - 0.5) * 0.06;
+      this.gaze.next = time + 1.2 + Math.random() * 2.5;
+    }
+    this.gaze.x += (this.gaze.tx - this.gaze.x) * Math.min(1, dt * 20);
+    this.gaze.y += (this.gaze.ty - this.gaze.y) * Math.min(1, dt * 20);
+    const look = new Quaternion().setFromEuler(new Euler(-this.gaze.y, this.gaze.x, 0, "YXZ"));
+    for (const e of this.eyes) this.setWorld(e.bone, headDelta.clone().multiply(look).multiply(e.q));
+    this.root.updateMatrixWorld(true);
+  }
+
+  resize() {
+    const el = this.canvas.parentElement;
+    const w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = 30 * Math.min(Math.max(1, 0.95 / (w / h)), 1.5);
+    this.camera.updateProjectionMatrix();
+  }
+
+  resetView() {
+    this.camera.position.copy(this.home.pos);
+    this.controls.target.copy(this.home.target);
+    this.controls.update();
+  }
+
+  render(dt, time) {
+    if (this.loaded) this.poseFace(dt, time);
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
   }
