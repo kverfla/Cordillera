@@ -5,6 +5,7 @@ import { analyzeWithClaude, detectFigures, describeClaudeError } from "./claude.
 import * as collection from "./collection.js";
 import * as viewer from "./viewer.js";
 import { organize, describe } from "./organize.js";
+import { findObjects } from "./detect.js";
 
 const $ = (sel) => document.querySelector(sel);
 const KEYS = { claude: "minifig.claudeKey", nameKind: "minifig.nameKind" };
@@ -112,6 +113,17 @@ async function loadPhoto(file) {
   $("#error").hidden = true;
   $("#steps").hidden = true;
   renderBoxes();
+  // Several figures or parts in the photo? Box them straight away.
+  let found = [];
+  try {
+    found = findObjects(photo);
+  } catch {
+    found = [];
+  }
+  if (found.length) {
+    boxes = found;
+    renderBoxes(null, `Found ${found.length} figures or parts; each is identified separately. Remove a wrong box with ×, or tap “Mark more” to add one${claudeKey() ? ". “Find them with Claude” looks more carefully" : ""}.`);
+  }
 }
 
 // ---------- marking figures on the photo ----------
@@ -154,7 +166,7 @@ function setDrawMode(on) {
 
 function updateTools() {
   $("#autoFind").hidden = !claudeKey();
-  $("#autoFind").textContent = "Find them automatically";
+  $("#autoFind").textContent = "Find them with Claude";
   $("#clearBoxes").hidden = !boxes.length;
   const n = boxes.length;
   $("#identify").textContent = n > 1 ? `Identify all ${n}` : "Identify";
@@ -193,7 +205,7 @@ function renderBoxes(temp = null, message = null) {
       ? "Drag a box around each minifigure or part. Tap × to remove a box."
       : boxes.length
         ? `${boxes.length} marked; each is identified separately.`
-        : `Works for a whole minifigure or a single part such as a torso: the app tells which. Several in the photo? Tap “Mark figures or parts” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}.`);
+        : `Works for a whole minifigure or a single part such as a torso: the app tells which. Several in the photo? Spread them out a little so the app can box each one, or tap “Mark figures or parts” and drag a box around each one${claudeKey() ? ", or let Claude find them" : ""}.`);
   if (!drawMode) $("#drawMode").textContent = boxes.length ? "Mark more" : "Mark figures or parts";
   updateTools();
 }
