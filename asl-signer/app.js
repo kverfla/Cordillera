@@ -259,7 +259,7 @@ for (const key of DICTIONARY) {
 const q = new URLSearchParams(location.search).get("text");
 if (q) {
   els.input.value = q;
-  setTimeout(() => play(q), 400);
+  avatar.ready.then(() => setTimeout(() => play(q), 300));
 }
 
 // Hooks for automated checks: hold a sign at one of its frames.

@@ -1,8 +1,8 @@
 // ASL Signer offline support. Bump VERSION whenever the app's files change.
-const VERSION = "asl-signer-v2";
+const VERSION = "asl-signer-v3";
 const CORE = [
   "./", "./index.html", "./app.js", "./avatar.js", "./body.js", "./gloss.js", "./hands.js", "./pose.js", "./signs.js",
-  "./vendor/three-r187.min.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
+  "./vendor/three-r187.min.js", "./models/signer.glb", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 
 self.addEventListener("install", (e) => {

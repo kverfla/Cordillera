@@ -24,7 +24,7 @@ The microphone only works over HTTPS or on `localhost`.
    THANK-YOU is a flat hand with the fingertips at the chin, moving forward and down. `pose.js`
    places each hand so the named spot (fingertips, thumb, palm…) lands on the named body
    location, then strings the signs into a timeline. `avatar.js` draws the signer with
-   three.js (a female signer with a sculpted face, eyelids that blink, hair in a low bun, soft studio lighting and shadows) and bends the arms to reach the hands with inverse kinematics. The face carries
+   three.js. The signer is a rigged character built in Blender with MakeHuman's free MPFB add-on (`models/signer.glb`, CC0; how to rebuild it is in `models/README.md`). Her arms reach the hands with inverse kinematics, and every finger bone follows the solver's hand skeleton, whose proportions were measured from the model. The face carries
    the question grammar: eyebrows down for wh-questions, up for yes/no questions, plus a head
    nod or shake on YES, NO and NOT.
 
@@ -49,4 +49,4 @@ Add an entry to `SIGNS` in `signs.js` (the frame format is described at the top 
 `sw.js` so installed copies pick up the new files.
 
 `vendor/three-r187.min.js` is three.js r187 (MIT licence, `vendor/three-LICENSE.txt`), bundled
-down to the classes this app uses plus `OrbitControls` and `RoomEnvironment`.
+down to the classes this app uses plus `OrbitControls`, `RoomEnvironment` and `GLTFLoader`.
