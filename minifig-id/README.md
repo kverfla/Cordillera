@@ -1,0 +1,89 @@
+# Minifig ID
+
+A static web app that identifies a LEGO minifigure from a photo and links it to
+BrickLink, Brickset and Rebrickable. There's no build step and no server: open
+`index.html` from any static host (e.g. GitHub Pages).
+
+## Installing it as an app
+
+Minifig ID is an installable web app (PWA). One copy, hosted on any HTTPS static host,
+installs on every platform without an app store:
+
+| Device | How to install | Extras once installed |
+|---|---|---|
+| iPhone / iPad | Safari › Share › **Add to Home Screen** | Full-screen, camera picker |
+| Android | Chrome › **Install** prompt (or ⋮ › Install app) | Shows up in the share sheet: share a photo from Gallery or Camera straight to Minifig ID |
+| Mac | Safari › File › **Add to Dock**, or the install icon in Chrome/Edge | Own window and Dock icon; "Open with" for images (Chrome/Edge) |
+| Windows | Edge or Chrome › install icon in the address bar | Start menu entry; right-click a photo › Open with › Minifig ID; shows in the Windows share sheet |
+
+The page detects the device and shows the matching instructions, or an **Install**
+button where the browser supports one. The "Install the app" panel lists every platform.
+The installed app opens instantly and works offline for your saved figures (their
+catalog pictures are cached). Identifying a new photo needs a connection.
+
+It must be served over **HTTPS** (or `localhost`) for install and offline to work. With
+GitHub Pages turned on for this repository, the app would be at
+`https://<owner>.github.io/<repo>/minifig-id/`.
+
+When you change any app file, bump `VERSION` in `sw.js` so installed copies pick up
+the new files.
+
+To list it in the Microsoft Store, Google Play or the App Store, feed the hosted URL to
+[PWABuilder](https://www.pwabuilder.com). It wraps the same app into store packages,
+which need developer accounts.
+
+## How it identifies a figure
+
+1. **Photo search (no key needed):** the photo is shrunk to 1280 px and sent to
+   [Brickognize](https://brickognize.com), a free image recognizer indexed on the
+   BrickLink catalog. It returns look-alike figures with BrickLink IDs
+   (e.g. `sw0001a`) and similarity scores.
+2. **Claude visual check (optional, Claude API key):** Claude Opus 5.5 sees your photo
+   next to each candidate's catalog picture. It ranks them as exact match,
+   other version of the same character, or different, and explains the printed
+   details that separate near-identical variants. It also suggests catalog search
+   terms.
+3. **Rebrickable catalog search (optional, Rebrickable key):** if Claude isn't
+   at least 75% sure of any candidate, Claude's search terms run against
+   Rebrickable's minifig catalog. New candidates go back to Claude for a second
+   ranking.
+
+Every result links to BrickLink, Brickset and Rebrickable. A figure with a
+BrickLink ID gets direct catalog pages; one without gets a name search. You can
+save figures to a "My figures" list, kept in the browser's localStorage.
+
+## Why not the BrickLink or Brickset APIs directly?
+
+- BrickLink's API uses OAuth 1.0 with seller credentials and doesn't allow
+  browser (CORS) calls. It would need a backend, and it has no image search anyway.
+- Brickset's API needs a key and a user hash, and it is set-oriented. Its
+  minifig pages use BrickLink-style IDs, so the app links to
+  `brickset.com/minifigs/<BrickLink id>` directly.
+
+## Keys
+
+Keys are entered in **Settings** and kept in this browser's localStorage only.
+They are sent directly to `api.anthropic.com` and `rebrickable.com` (the Claude
+SDK runs with `dangerouslyAllowBrowser`). That suits a personal tool. Use a key
+with a spending limit, and don't save keys on a shared computer. For a public
+deployment, move the Claude call behind a small server.
+
+## Files
+
+- `index.html`: page and styles
+- `app.js`: UI and the identification pipeline
+- `sources.js`: Brickognize and Rebrickable clients, catalog link builders, photo resizing
+- `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
+- `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline
+- `claude.js`: the Claude call (structured JSON output, refusal fallback, retries without catalog images if Claude can't fetch them)
+- `vendor/anthropic-sdk-1.21.0.mjs`: `@anthropic-ai/sdk` 1.21.0 bundled for the browser with esbuild
+
+To rebuild the vendored SDK:
+
+```sh
+npm install @anthropic-ai/sdk esbuild
+echo 'export { default } from "@anthropic-ai/sdk";' > entry.js
+npx esbuild entry.js --bundle --format=esm --platform=browser --minify --outfile=anthropic-sdk-<version>.mjs
+```
+
+LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app.
