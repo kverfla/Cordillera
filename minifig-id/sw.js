@@ -1,9 +1,9 @@
 // Minifig ID offline support. Bump VERSION whenever the app's files change.
-const VERSION = "minifig-v1";
+const VERSION = "minifig-v2";
 const IMAGES = "minifig-images-v1";
 const SHARED = "minifig-shared";
 const CORE = [
-  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js",
+  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js",
   "./manifest.webmanifest", "./vendor/anthropic-sdk-1.21.0.mjs",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
 ];
@@ -43,6 +43,20 @@ self.addEventListener("fetch", (e) => {
           return r;
         })
         .catch(() => caches.match("./index.html")),
+    );
+    return;
+  }
+
+  // The catalog: stale-while-revalidate, so it works offline and picks up rebuilds.
+  if (url.origin === location.origin && url.pathname.endsWith("/data/catalog.json")) {
+    e.respondWith(
+      caches.open(VERSION).then(async (c) => {
+        const hit = await c.match(req);
+        const fresh = fetch(req)
+          .then((r) => (r.ok && c.put(req, r.clone()), r))
+          .catch(() => hit || Response.error());
+        return hit || fresh;
+      }),
     );
     return;
   }

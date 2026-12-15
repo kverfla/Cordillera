@@ -43,14 +43,29 @@ which need developer accounts.
    other version of the same character, or different, and explains the printed
    details that separate near-identical variants. It also suggests catalog search
    terms.
-3. **Rebrickable catalog search (optional, Rebrickable key):** if Claude isn't
-   at least 75% sure of any candidate, Claude's search terms run against
-   Rebrickable's minifig catalog. New candidates go back to Claude for a second
-   ranking.
+3. **Catalog follow-up (with Claude):** if Claude isn't at least 75% sure of any
+   candidate, its search terms run against the bundled minifig catalog (below).
+   New candidates go back to Claude for a second ranking.
 
 Every result links to BrickLink, Brickset and Rebrickable. A figure with a
 BrickLink ID gets direct catalog pages; one without gets a name search. You can
 save figures to a "My figures" list, kept in the browser's localStorage.
+
+## Name search
+
+Name search needs no key and works offline. It runs in the browser over
+`data/catalog.json`, which holds all 17,421 minifigs from Rebrickable's free
+data downloads, with their themes, years and sets (311 KB gzipped). Type a
+character, theme, year or set number ("luke hoth", "series 7 bunny", "75192"),
+or a BrickLink ID (`sw0001a`) to jump to that BrickLink entry.
+
+To refresh the catalog, download `minifigs`, `sets`, `themes`, `inventories`
+and `inventory_minifigs` (`.csv.gz`) from https://rebrickable.com/downloads/
+into one folder. Then run:
+
+```sh
+python3 tools/build-catalog.py <that folder>
+```
 
 ## Why not the BrickLink or Brickset APIs directly?
 
@@ -62,9 +77,9 @@ save figures to a "My figures" list, kept in the browser's localStorage.
 
 ## Keys
 
-Keys are entered in **Settings** and kept in this browser's localStorage only.
-They are sent directly to `api.anthropic.com` and `rebrickable.com` (the Claude
-SDK runs with `dangerouslyAllowBrowser`). That suits a personal tool. Use a key
+The optional Claude key is entered in **Settings** and kept in this browser's
+localStorage only. It is sent directly to `api.anthropic.com` (the Claude SDK
+runs with `dangerouslyAllowBrowser`). That suits a personal tool. Use a key
 with a spending limit, and don't save keys on a shared computer. For a public
 deployment, move the Claude call behind a small server.
 
@@ -72,7 +87,8 @@ deployment, move the Claude call behind a small server.
 
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
-- `sources.js`: Brickognize and Rebrickable clients, catalog link builders, photo resizing
+- `sources.js`: Brickognize client, catalog link builders, photo resizing
+- `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)
 - `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
 - `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline
 - `claude.js`: the Claude call (structured JSON output, refusal fallback, retries without catalog images if Claude can't fetch them)
