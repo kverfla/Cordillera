@@ -50,7 +50,8 @@ Firebase project's authorized domains".
 4. Open the **Rules** tab, replace everything with the contents of
    `dive-log/firestore.rules`, and click **Publish**.
 
-The rules let each signed-in person read and change only their own dives.
+The rules let each signed-in person read and change only their own dives and dive photos.
+If you set up sync before dive photos were added, publish the rules again so photos can sync.
 
 ## 6. Publish
 
