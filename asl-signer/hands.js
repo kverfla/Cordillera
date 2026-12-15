@@ -27,7 +27,7 @@ const LEN = {
   ring: sc([0.043, 0.026, 0.02]),
   pinky: sc([0.034, 0.02, 0.018]),
 };
-export const FINGER_RADIUS = { index: 0.0086 * S, middle: 0.0088 * S, ring: 0.0084 * S, pinky: 0.0074 * S, thumb: 0.0098 * S };
+export const FINGER_RADIUS = { index: 0.0079 * S, middle: 0.0081 * S, ring: 0.0077 * S, pinky: 0.0067 * S, thumb: 0.0092 * S };
 export const THUMB_BASE = sc([0.022, 0.02, 0.012]);
 const THUMB_META = 0.042 * S;
 const THUMB_PHAL = 0.057 * S;
@@ -153,8 +153,13 @@ function fingerChain(name, [mcp, pip, dip, spread]) {
 }
 
 function fingerPoints(f) {
-  const out = {};
-  for (const n of FINGERS) out[n] = fingerChain(n, f[n]);
+  const out = { bend: {} };
+  for (const n of FINGERS) {
+    out[n] = fingerChain(n, f[n]);
+    // Axis each finger bends about; a segment's nail side is cross(segment direction, axis).
+    const s = rad(f[n][3]);
+    out.bend[n] = [Math.cos(s), -Math.sin(s), 0];
+  }
   return out;
 }
 
