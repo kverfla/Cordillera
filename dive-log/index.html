@@ -100,13 +100,18 @@ select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0
 #mapViews{display:flex;flex-wrap:wrap;gap:6px}
 .chk{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:44px;margin-left:auto}
 .chk input{width:20px;height:20px;min-height:0}
-#map{width:100%;height:min(68vh,620px);border-radius:18px;display:block;border:1px solid var(--line)}
-#map .sea{fill:light-dark(#bfe6f2,#06304f)}
+#map{width:100%;height:min(68vh,620px);border-radius:18px;display:block;border:1px solid var(--line);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#map:active{cursor:grabbing}
+.mwrap{position:relative;min-width:0}
+.zb{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+.zb button{width:44px;height:44px;padding:0;font-size:22px;line-height:1;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+#map .mk{fill:light-dark(#0b6c7a,#7fd6e3);font-family:Lexend,system-ui,sans-serif;paint-order:stroke;stroke:light-dark(#f3ead2cc,#031526cc)}
+#map{background:light-dark(#bfe6f2,#06304f)}
 #map .land{fill:light-dark(#f3ead2,#1c3b52);stroke:light-dark(#c9b98e,#3d6683);stroke-width:1}
 #map .land2{fill:light-dark(#e6dcc0,#16324a)}
 #map .city{fill:light-dark(#5b5141,#a9c3d4)}
 #map .mc{fill:light-dark(#5b5141,#a9c3d4);font-family:Lexend,system-ui,sans-serif}
-#map .ml{fill:light-dark(#0a2238,#fff);font-weight:600;font-family:Lexend,system-ui,sans-serif;paint-order:stroke;stroke:light-dark(#f3ead2cc,#031526cc);stroke-width:3px}
+#map .ml{fill:light-dark(#0a2238,#fff);font-weight:600;font-family:Lexend,system-ui,sans-serif;paint-order:stroke;stroke:light-dark(#f3ead2cc,#031526cc)}
 #map .kn{fill:#0b8fa3;stroke:#fff;stroke-width:1px;vector-effect:non-scaling-stroke;opacity:.75;cursor:pointer}
 #map .kn.sel{opacity:1;fill:var(--sea)}
 #map .dot{cursor:pointer}
@@ -162,6 +167,24 @@ textarea{min-height:88px;resize:vertical}
 .big b{display:block;font-size:24px}
 .big span{font-size:13px;color:var(--mute)}
 .txt{white-space:pre-wrap;margin:0 0 14px}
+.th{flex:none;margin-left:auto;width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--line)}
+.thw{position:relative;margin-left:auto;flex:none}.thw .th{margin:0}
+.thw b{position:absolute;right:4px;bottom:4px;background:rgba(3,21,38,.75);color:#fff;font-size:12px;border-radius:8px;padding:0 6px}
+.phs{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ph{position:relative;width:88px;height:88px}
+.ph img{width:100%;height:100%;object-fit:cover;border-radius:12px;display:block}
+.phx{position:absolute;top:-8px;right:-8px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--card);font-size:18px;line-height:1}
+.phadd{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px dashed var(--teal);border-radius:12px;color:var(--teal);font-weight:600;cursor:pointer}
+.phadd:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+.uph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;margin:0 0 8px}
+.uph figure{margin:0}
+.uph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;cursor:zoom-in;background:var(--line)}
+.uph figure:only-child img{aspect-ratio:3/2}
+.vph{display:flex;gap:10px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+#phv{padding:0;border:0;background:#000;max-width:100vw;max-height:100vh;width:100vw;height:100vh}
+#phv img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-out}
+#phv button{position:fixed;top:12px;right:12px;background:rgba(0,0,0,.6);color:#fff;border-color:rgba(255,255,255,.4)}
+#phT[aria-pressed=true]{background:var(--sea);color:#fff;border-color:var(--sea)}
 h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
 #acct{display:inline-flex;align-items:center;gap:8px;background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 #acct[hidden]{display:none}
@@ -225,6 +248,7 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
       <option value="deep">Deepest</option><option value="long">Longest bottom time</option><option value="rate">Best rated</option>
     </select>
     <div class="tabs" role="group" aria-label="View"><button id="tList" aria-pressed="true">List</button><button id="tMap" aria-pressed="false">Map</button></div>
+    <button id="phT" aria-pressed="true">Photos on</button>
     <button id="impB">Import CSV</button>
     <input type="file" id="impFile" accept=".csv,.txt,.tsv,text/csv" hidden>
     <button id="copy">Copy as CSV</button>
@@ -236,10 +260,11 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
       <div id="mapViews" role="group" aria-label="Map area"><button data-v="mine">My dives</button><button data-v="all">All Florida</button><button data-v="keys">Keys</button><button data-v="se">Southeast coast</button><button data-v="springs">Springs</button></div>
       <label class="chk"><input type="checkbox" id="mapAll"> Show sites I haven't dived</label>
     </div>
-    <svg id="map" role="img" aria-label="Map of Florida with your dive sites" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="mwrap"><svg id="map" role="img" aria-label="Map of Florida with your dive sites. Scroll or pinch to zoom, drag to move." preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="zb"><button type="button" id="zIn" aria-label="Zoom in">+</button><button type="button" id="zOut" aria-label="Zoom out">−</button><button type="button" id="zFit" aria-label="Show the whole area" title="Show the whole area">⤢</button></div></div>
     <div id="mapInfo"></div>
     <p class="note" id="mapOff"></p>
-    <p class="note" style="grid-column:1/-1;margin:0">Site positions are approximate, for finding your way around the map, not for navigation. Coastline: US Census Bureau via us-atlas.</p>
+    <p class="note" style="grid-column:1/-1;margin:0">Scroll, pinch or use + and − to zoom; drag to move. Site positions are approximate, for finding your way around the map, not for navigation. Coastline: US Census Bureau via us-atlas.</p>
   </section>
   <p class="note" id="where"></p>
 </main>
@@ -251,6 +276,8 @@ h4{margin:16px 0 6px;font-size:15px;color:var(--teal)}
     <div class="foot"><span class="err" id="ferr"></span><button type="button" class="ghost" id="fc">Cancel</button><button type="button" id="fMore">More fields</button><button class="primary" id="fs">Save dive</button></div>
   </form>
 </dialog>
+
+<dialog id="phv" aria-label="Photo"><img alt=""><button type="button" id="phvX">Close</button></dialog>
 
 <dialog id="view">
   <div class="dhead"><h2 id="vTitle"></h2><button type="button" id="vx" aria-label="Close">Close</button></div>
@@ -728,6 +755,94 @@ async function del(id) {
   else writeLocal();
 }
 
+/* ---------- your photos: resized here, kept where the dive is kept ----------
+   each dive has photos: [{id, s, t}] where s says where the full photo lives
+   ('a' artifact asset, 'c' your synced account, 'l' this device) and t is a small square preview */
+const MAXPH = 6;
+let assets = null;
+const phCache = new Map();
+const idb = (() => {
+  let op;
+  const open = () => op ||= new Promise((res, rej) => { const r = indexedDB.open('divelog', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const run = (m, f) => open().then(x => new Promise((res, rej) => { const t = x.transaction('photos', m), q = f(t.objectStore('photos')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); }));
+  return {get: k => run('readonly', o => o.get(k)), put: (k, v) => run('readwrite', o => o.put(v, k)), del: k => run('readwrite', o => o.delete(k))};
+})();
+const phCol = () => fbStore.collection('users').doc(fbUser.uid).collection('photos');
+const blobData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function loadImg(file) {
+  try { return await createImageBitmap(file, {imageOrientation: 'from-image'}); } catch (e) {}
+  const u = URL.createObjectURL(file), im = new Image();
+  try { im.src = u; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
+}
+function drawTo(img, w, h, sx = 0, sy = 0, sw = img.width, sh = img.height) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, w, h); return c; }
+const jpeg = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+// shrink a camera photo to a sensible size (under ~650 KB) and make its preview
+async function prepPhoto(file) {
+  const img = await loadImg(file), W = img.width, H = img.height;
+  if (!W || !H) throw new Error('empty image');
+  let blob;
+  for (const [m, q] of [[1600, .82], [1280, .75], [1024, .7], [800, .6]]) {
+    const k = Math.min(1, m / Math.max(W, H));
+    blob = await jpeg(drawTo(img, Math.round(W * k), Math.round(H * k)), q);
+    if (blob && blob.size < 650000) break;
+  }
+  const m = Math.min(W, H), t = drawTo(img, 160, 160, (W - m) / 2, (H - m) / 2, m, m).toDataURL('image/jpeg', .62);
+  img.close?.();
+  if (!blob) throw new Error('could not encode');
+  return {blob, t};
+}
+async function storePhoto(p) {
+  if (mode === 'db' && assets) { const a = await assets.upload(p.blob); return {id: a.id, s: 'a', t: p.t}; }
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  if (mode === 'cloud' && fbUser) {
+    const data = await blobData(p.blob);
+    phCache.set('c' + id, Promise.resolve(data));
+    phCol().doc(id).set({id, data}).catch(() => toast('Could not upload a photo to your account'));
+    return {id, s: 'c', t: p.t};
+  }
+  await idb.put(id, p.blob);
+  return {id, s: 'l', t: p.t};
+}
+function photoSrc(p) {
+  if (p.s === 'a') return Promise.resolve('/_blob/' + encodeURIComponent(p.id));
+  const k = p.s + p.id;
+  if (!phCache.has(k)) phCache.set(k, (async () => {
+    if (p.s === 'c') { if (!fbUser) return null; const x = await phCol().doc(p.id).get(); return x.exists ? x.data().data : null; }
+    const b = await idb.get(p.id); return b ? URL.createObjectURL(b) : null;
+  })().catch(() => null));
+  return phCache.get(k);
+}
+// swap previews for the full photos once they load
+function hydrate(root) {
+  root.querySelectorAll('img[data-pid]').forEach(async im => { const u = await photoSrc({id: im.dataset.pid, s: im.dataset.ps}); if (u) im.src = u; });
+}
+// photos taken off a dive are removed for good a little later, so Undo still works
+function dropPhotos(list) {
+  if (!list?.length) return;
+  const m = mode;
+  setTimeout(() => {
+    if (mode !== m) return;
+    const used = new Set(dives.flatMap(d => (d.photos || []).map(p => p.s + p.id)));
+    for (const p of list) {
+      if (used.has(p.s + p.id)) continue;
+      phCache.delete(p.s + p.id);
+      if (p.s === 'a') assets?.delete(p.id).catch(() => {});
+      else if (p.s === 'c') { if (fbUser) phCol().doc(p.id).delete().catch(() => {}); }
+      else idb.del(p.id).catch(() => {});
+    }
+  }, 9000);
+}
+const phNote = () => mode === 'cloud' ? 'Photos sync with your account.' : mode === 'db' ? (assets ? 'Photos are saved with your logbook.' : 'Photos stay in this browser.') : (window.DIVELOG_FIREBASE && !window.claude ? 'Photos stay on this device. Sign in to sync them.' : 'Photos stay in this browser.');
+let showPh = true;
+try { showPh = localStorage.getItem('divelog.ph') !== '0'; } catch (e) {}
+function listThumb(d) {
+  if (!showPh) return '';
+  const n = d.photos?.length || 0;
+  if (n) return `<span class="thw"><img class="th" src="${esc(d.photos[0].t)}" alt="">${n > 1 ? `<b>${n}</b>` : ''}</span>`;
+  const sp = PHOTO[resolveSite(d.site, d.location)];
+  return sp ? `<img class="th" src="photos/${esc(sp[0])}" alt="" loading="lazy" onerror="this.remove()">` : '';
+}
+
 function useLocal() { if (mode !== 'loading') return; mode = 'local'; dives = readLocal(); render(); }
 
 /* ---------- speak a dive (Claude dictation; Chromium browsers and the desktop app) ---------- */
@@ -840,6 +955,7 @@ document.addEventListener('click', e => {
 
 function boot() {
   window.claude?.use?.('dictation').then(d => { if (d) initDictation(d); }).catch(() => {});
+  window.claude?.use?.('assets').then(a => { assets = a; }).catch(() => {});
 if (!window.claude?.use) { useLocal(); Promise.resolve().then(initCloud); }
 else {
   const t = setTimeout(useLocal, 10000);
@@ -908,7 +1024,7 @@ function render() {
   else if (!list.length) $('#list').innerHTML = `<div class="none" style="grid-column:1/-1">No dives match “${esc(q)}”.</div>`;
   else $('#list').innerHTML = list.map(d => `
     <article class="dive" tabindex="0" data-id="${esc(d.id)}" aria-label="Dive ${esc(d.no)} at ${esc(d.site)}">
-      <div class="dh"><div class="no">${esc(d.no)}</div><div><h3>${esc(d.site)}</h3><small>${esc(dstr(d.date))}${d.location ? ' · ' + esc(d.location) : ''}</small></div></div>
+      <div class="dh"><div class="no">${esc(d.no)}</div><div><h3>${esc(d.site)}</h3><small>${esc(dstr(d.date))}${d.location ? ' · ' + esc(d.location) : ''}</small></div>${listThumb(d)}</div>
       <div class="nums">
         <div><b>${esc(fmt('depth', d.maxDepth))}</b><span>max depth</span></div>
         <div><b>${esc(d.bottomTime ?? '—')} min</b><span>bottom time</span></div>
@@ -936,16 +1052,39 @@ function buildForm(d, groups) {
     const extra = f.t === 'number' ? ` inputmode="decimal" step="any" min="0"` : '';
     const list = f.k === 'site' ? ' list="sites" autocomplete="off" placeholder="Start typing, e.g. Molasses or Ginnie"' : '';
     return `<label${cls}>${lab}<input id="${id}" type="${f.t}" value="${esc(v)}"${extra}${list}></label>`;
-  }).join('')}</div></fieldset>`).join('');
+  }).join('')}</div></fieldset>`).join('') + `<fieldset><legend>Photos</legend><div class="phs" id="phBox"></div><p class="note" id="phNote" style="margin:8px 0 0"></p></fieldset>`;
+  paintPhotos();
   paintStars();
 }
+let formPhotos = [];
+function paintPhotos(msg) {
+  const b = $('#phBox'); if (!b) return;
+  b.innerHTML = formPhotos.map((p, i) => `<div class="ph"><img src="${esc(p.t)}" alt="Photo ${i + 1}"><button type="button" class="phx" data-i="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('')
+    + (formPhotos.length < MAXPH ? `<label class="phadd"><input type="file" id="phIn" accept="image/*" multiple hidden>+ Add photo</label>` : '');
+  $('#phNote').textContent = msg || `Up to ${MAXPH} per dive. ${phNote()}`;
+}
+async function addPhotos(files, list) {
+  let bad = 0;
+  for (const f of [...files]) {
+    if (list.length >= MAXPH) break;
+    try { list.push(await prepPhoto(f)); } catch (e) { bad++; }
+  }
+  return bad;
+}
+$('#f').addEventListener('change', async e => {
+  if (e.target.id !== 'phIn' || !e.target.files.length) return;
+  paintPhotos('Getting your photo ready…');
+  const bad = await addPhotos(e.target.files, formPhotos);
+  paintPhotos(bad ? 'One photo could not be opened. Try a JPEG or PNG.' : '');
+});
+$('#f').addEventListener('click', e => { const x = e.target.closest('.phx'); if (x) { formPhotos.splice(+x.dataset.i, 1); paintPhotos(); } });
 function paintStars() {
   const c = +($('#fields input[name=rating]:checked')?.value || 0);
   document.querySelectorAll('.rate label').forEach((l, i) => l.classList.toggle('on', i < c));
 }
 function today() { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
 function openForm(d, title, quick) {
-  editing = d; quickMode = !!quick;
+  editing = d; quickMode = !!quick; formPhotos = [...(d.photos || [])];
   $('#fMore').hidden = !quick;
   $('#fs').textContent = quick ? 'Save quick log' : 'Save dive';
   $('#fTitle').textContent = title;
@@ -967,7 +1106,7 @@ const latest = () => [...dives].sort((a, b) => (b.date + (b.time || '')).localeC
 function quickDive() { const l = latest(); openForm(l ? similar(l) : blank(), 'Quick log', true); }
 // read the fields currently on screen into a copy of the dive
 function readForm() {
-  const d = {...editing};
+  const d = {...editing, photos: [...formPhotos]};
   for (const f of (quickMode ? QUICK : GROUPS).flatMap(g => g[1])) {
     if (f.t === 'rate') { d.rating = +($('#fields input[name=rating]:checked')?.value || 0) || null; continue; }
     const raw = $('#f_' + f.k).value.trim();
@@ -989,7 +1128,7 @@ $('#f').addEventListener('input', e => {
 $('#fMore').onclick = () => openForm(readForm(), editing.id ? `Edit dive #${editing.no}` : 'Log a dive');
 
 $('#f').addEventListener('change', e => { if (e.target.name === 'rating') paintStars(); });
-$('#f').addEventListener('submit', e => {
+$('#f').addEventListener('submit', async e => {
   e.preventDefault();
   const d = readForm();
   if (quickMode) d.quick = true; else delete d.quick;
@@ -997,6 +1136,15 @@ $('#f').addEventListener('submit', e => {
   if (miss.length) { $('#ferr').textContent = 'Please add ' + miss.join(', ') + '.'; return; }
   if (d.pStart != null && d.pEnd != null && d.pEnd > d.pStart) { $('#ferr').textContent = 'End pressure is higher than start pressure.'; return; }
   if (d.avgDepth != null && d.avgDepth > d.maxDepth) { $('#ferr').textContent = 'Average depth is deeper than max depth.'; return; }
+  if (d.photos.some(p => p.blob)) {
+    $('#fs').disabled = true; $('#ferr').textContent = 'Saving photos…';
+    try { const out = []; for (const p of d.photos) out.push(p.blob ? await storePhoto(p) : p); d.photos = out; }
+    catch (x) { $('#fs').disabled = false; $('#ferr').textContent = 'Could not save a photo. Check your connection and try again.'; return; }
+    $('#fs').disabled = false; $('#ferr').textContent = '';
+  }
+  const before = (d.id && dives.find(x => x.id === d.id)?.photos) || [];
+  dropPhotos(before.filter(o => !d.photos.some(p => p.id === o.id && p.s === o.s)));
+  if (!d.photos.length) delete d.photos;
   const now = new Date().toISOString();
   if (!d.id) { d.id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); d.created = now; }
   d.updated = now;
@@ -1027,7 +1175,10 @@ function openView(id) {
     else if (f.k === 'tank') v = (TANKS.find(t => t[0] == v) || [0, v + ' L'])[1];
     return `<div><dt>${esc(f.l)}</dt><dd>${esc(v)}</dd></div>`;
   }).join('');
+  const phs = d.photos || [];
   $('#vBody').innerHTML = `
+    ${phs.length ? `<div class="uph">${phs.map((p, i) => `<figure><img data-pid="${esc(p.id)}" data-ps="${esc(p.s)}" src="${esc(p.t)}" alt="Your photo ${i + 1} from this dive"></figure>`).join('')}</div>` : ''}
+    ${phs.length < MAXPH ? `<div class="vph"><label class="phadd"><input type="file" id="vphIn" accept="image/*" multiple hidden>+ Add ${phs.length ? 'another' : 'a'} photo</label><span class="note" id="vphN"></span></div>` : ''}
     ${siteMedia(resolveSite(d.site, d.location))}
     <div class="big">${big.map(([b, l]) => `<div><b>${esc(b)}</b><span>${l}</span></div>`).join('')}</div>
     <svg class="prof" id="prof" role="img" aria-label="Approximate dive profile"></svg>
@@ -1036,7 +1187,8 @@ function openView(id) {
     ${d.life ? `<h4>Marine life</h4><p class="txt">${esc(d.life)}</p>` : ''}
     ${d.notes ? `<h4>Notes</h4><p class="txt">${esc(d.notes)}</p>` : ''}
     <h4>Details</h4><dl class="dl">${rows}</dl>`;
-  $('#view').showModal();
+  if (!$('#view').open) $('#view').showModal();
+  hydrate($('#vBody'));
   drawProfile(d);
 }
 function drawProfile(d) {
@@ -1060,10 +1212,23 @@ function drawProfile(d) {
     <text x="${W - pad.r}" y="${H - 6}" text-anchor="end" font-size="12" fill="#fff">${Math.round(total)} min</text>`;
 }
 $('#vx').onclick = () => $('#view').close();
+$('#vBody').addEventListener('change', async e => {
+  if (e.target.id !== 'vphIn' || !e.target.files.length) return;
+  const d = viewing, add = [], room = MAXPH - (d.photos?.length || 0);
+  $('#vphN').textContent = 'Saving your photo…';
+  const bad = await addPhotos([...e.target.files].slice(0, room), add);
+  try {
+    const saved = []; for (const p of add) saved.push(await storePhoto(p));
+    if (saved.length) { const n = {...d, photos: [...(d.photos || []), ...saved], updated: new Date().toISOString()}; await put(n); if (viewing?.id === n.id) openView(n.id); toast(saved.length > 1 ? 'Photos added' : 'Photo added'); }
+    if (bad) toast('One photo could not be opened. Try a JPEG or PNG.');
+  } catch (x) { if ($('#vphN')) $('#vphN').textContent = 'Could not save that photo. Check your connection and try again.'; }
+});
+$('#vBody').addEventListener('click', e => { const im = e.target.closest('.uph img'); if (!im) return; $('#phv img').src = im.src; $('#phv img').alt = im.alt; $('#phv').showModal(); });
+$('#phv').onclick = () => $('#phv').close();
 $('#vEdit').onclick = () => { const d = viewing; $('#view').close(); openForm(d, `Edit dive #${d.no}`); };
 $('#vDup').onclick = () => { const d = viewing; $('#view').close(); openForm(similar(d), 'Quick log', true); };
 $('#vDel').onclick = () => {
-  const d = viewing; $('#view').close(); del(d.id);
+  const d = viewing; $('#view').close(); del(d.id); dropPhotos(d.photos);
   toast(`Dive #${d.no} deleted`, () => put(d));
 };
 
@@ -1329,9 +1494,11 @@ function fitMine(logged) {
   const minW = 40, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = Math.max(minW, (x1 - x0) * 1.35), h = Math.max(minW, (y1 - y0) * 1.35);
   return {x: cx - w / 2, y: cy - h / 2, w, h};
 }
-function drawMap() {
+let zoomVB = null, curVB = null; // zoomVB: where the diver has zoomed or dragged to
+function drawMap(fast) {
   const svg = $('#map'); if (!svg || $('#mapv').hidden) return;
-  const {logged, off, abroad} = places(), vb = mapView === 'mine' ? fitMine(logged) : VIEWS[mapView];
+  const {logged, off, abroad} = places(), vb = zoomVB || (mapView === 'mine' ? fitMine(logged) : VIEWS[mapView]);
+  curVB = vb;
   const cw = svg.clientWidth || 600, ch = svg.clientHeight || 500, sc = Math.max(vb.w / cw, vb.h / ch);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const inView = ([x, y]) => x > vb.x - vb.w * .5 && x < vb.x + vb.w * 1.5 && y > vb.y - vb.h * .5 && y < vb.y + vb.h * 1.5;
@@ -1346,17 +1513,20 @@ function drawMap() {
   for (const d of [...dots].sort((a, b) => b.dives.length - a.dives.length)) {
     const w = d.name.length * fs * .56; let x = d.x + d.r + 4 * sc;
     if (x + w > vb.x + vb.w) x = d.x - d.r - 4 * sc - w; // flip to the left near the right edge
-    if (free(x, d.y + fs * .35, w)) labels.push(`<text class="ml" x="${x}" y="${d.y + fs * .35}" font-size="${fs}">${esc(d.name)}</text>`);
+    if (free(x, d.y + fs * .35, w)) labels.push(`<text class="ml" x="${x}" y="${d.y + fs * .35}" font-size="${fs}" stroke-width="${3 * sc}">${esc(d.name)}</text>`);
   }
+  // names of sites not yet dived, once zoomed in far enough to read them
+  const strict = ({x, y}) => x > vb.x && x < vb.x + vb.w && y > vb.y && y < vb.y + vb.h;
+  const klabels = vb.w < 140 * Math.max(1, cw / 600) && vb.w < 260 ? known.filter(strict).map(k => { const w = k.n.length * fs * .5; let x = k.x + 6 * sc; if (x + w > vb.x + vb.w) x = k.x - 6 * sc - w; return free(x, k.y + fs * .35, w) ? `<text class="mk" x="${x}" y="${k.y + fs * .35}" font-size="${fs * .85}" stroke-width="${3 * sc}">${esc(k.n)}</text>` : ''; }).join('') : '';
   const clabels = cities.map(c => { const w = c.n.length * fs * .5; let x = c.x + 5 * sc; if (x + w > vb.x + vb.w) x = c.x - 5 * sc - w; return free(x, c.y + fs * .35, w) ? `<text class="mc" x="${x}" y="${c.y + fs * .35}" font-size="${fs * .9}">${esc(c.n)}</text>` : ''; }).join('');
   svg.innerHTML = `
-    <rect class="sea" x="-500" y="-500" width="1800" height="1800"/>
     ${['Georgia', 'Alabama'].map(n => `<path class="land2" d="${LAND[n]}"/>`).join('')}
     <path class="land" d="${LAND.Florida}" vector-effect="non-scaling-stroke"/>
     ${cities.map(c => `<circle class="city" cx="${c.x}" cy="${c.y}" r="${2.5 * sc}"/>`).join('')}${clabels}
     ${known.filter(k => k.y > -50 && k.y < 800 && k.x > -50 && k.x < 900).map(k => `<circle class="kn${picked === k.n ? ' sel' : ''}" data-site="${esc(k.n)}" cx="${k.x}" cy="${k.y}" r="${4.5 * sc}" tabindex="0" role="button" aria-label="${esc(k.n)}, not dived yet"><title>${esc(k.n)}</title></circle>`).join('')}
     ${dots.map(d => `<g class="dot${picked === d.name ? ' sel' : ''}${d.town ? ' town' : ''}" data-site="${esc(d.name)}" tabindex="0" role="button" aria-label="${esc(d.name)}, ${d.dives.length} dive${d.dives.length > 1 ? 's' : ''}"><circle cx="${d.x}" cy="${d.y}" r="${d.r}" stroke-width="${2 * sc}"/>${d.dives.length > 1 ? `<text x="${d.x}" y="${d.y + fs * .35}" font-size="${fs}" text-anchor="middle">${d.dives.length}</text>` : ''}<title>${esc(d.name)}</title></g>`).join('')}
-    ${labels.join('')}`;
+    ${labels.join('')}${klabels}`;
+  if (fast) return;
   // side panel
   const p = picked && (logged.find(x => x.name === picked) || (COORDS[picked] && {name: picked, area: siteArea(picked), town: TOWN.has(picked), dives: []}));
   $('#mapInfo').innerHTML = p ? `<h3>${esc(p.name)}</h3><p class="note" style="margin:2px 0 10px">${esc(p.area || '')}${p.town ? ' · pinned at the town; add GPS to a dive here for the exact spot' : ''}</p>${siteMedia(p.name)}
@@ -1382,7 +1552,48 @@ function setTab(t) {
 }
 $('#tList').onclick = () => setTab('list');
 $('#tMap').onclick = () => setTab('map');
-$('#mapViews').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mapView = b.dataset.v; drawMap(); } });
+$('#mapViews').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mapView = b.dataset.v; zoomVB = null; drawMap(); } });
+/* zoom and pan: wheel, pinch, drag, and the + / − buttons */
+{
+  const svg = $('#map');
+  let raf = 0, moved = 0;
+  const pts = new Map();
+  const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawMap(true); }); };
+  // the part of the map actually on screen (the drawing keeps its shape, so one side shows extra)
+  const shown = () => {
+    if (zoomVB) return zoomVB;
+    const v = curVB || VIEWS.all, cw = svg.clientWidth || 600, ch = svg.clientHeight || 500, s = Math.max(v.w / cw, v.h / ch);
+    return {x: v.x + v.w / 2 - cw * s / 2, y: v.y + v.h / 2 - ch * s / 2, w: cw * s, h: ch * s};
+  };
+  const toMap = (cx, cy) => { const r = svg.getBoundingClientRect(), v = shown(); return [v.x + (cx - r.left) / r.width * v.w, v.y + (cy - r.top) / r.height * v.h]; };
+  function zoomAt(f, X, Y) {
+    const v = shown(), w = Math.min(1600, Math.max(2, v.w * f)); f = w / v.w;
+    zoomVB = {x: X - (X - v.x) * f, y: Y - (Y - v.y) * f, w, h: v.h * f}; later();
+  }
+  function panBy(dx, dy) { const v = shown(), s = v.w / (svg.getBoundingClientRect().width || 600); zoomVB = {...v, x: v.x - dx * s, y: v.y - dy * s}; later(); }
+  const centre = f => { const v = shown(); zoomAt(f, v.x + v.w / 2, v.y + v.h / 2); };
+  $('#zIn').onclick = () => centre(.6);
+  $('#zOut').onclick = () => centre(1 / .6);
+  $('#zFit').onclick = () => { zoomVB = null; drawMap(); };
+  svg.addEventListener('wheel', e => { e.preventDefault(); const [X, Y] = toMap(e.clientX, e.clientY); zoomAt(Math.exp(Math.max(-1, Math.min(1, e.deltaY * (e.deltaMode ? .05 : .0025)))), X, Y); }, {passive: false});
+  svg.addEventListener('pointerdown', e => { if (e.button > 0) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; });
+  addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 1) { const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) panBy(dx, dy); else return; }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]), m0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      p[0] = e.clientX; p[1] = e.clientY;
+      const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]), m1 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      moved = 99; if (d1 > 0) zoomAt(d0 / d1, ...toMap(...m0)); panBy(m1[0] - m0[0], m1[1] - m0[1]);
+      return;
+    }
+    p[0] = e.clientX; p[1] = e.clientY;
+  });
+  const up = e => { if (pts.delete(e.pointerId) && !pts.size && moved > 6) drawMap(); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  // a drag isn't a tap on a site
+  svg.addEventListener('click', e => { if (moved > 6) { e.stopImmediatePropagation(); moved = 0; } }, true);
+}
 $('#mapAll').checked = showAll;
 $('#mapAll').onchange = e => { showAll = e.target.checked; try { localStorage.setItem('divelog.mapall', showAll ? '1' : '0'); } catch (x) {} drawMap(); };
 function pick(name) { picked = picked === name ? null : name; drawMap(); }
@@ -1393,6 +1604,14 @@ $('#mapInfo').addEventListener('click', e => {
   if (e.target.closest('#mQuick')) { const l = latest(), d = l ? similar(l) : blank(); d.site = e.target.closest('#mQuick').dataset.site; openForm(d, 'Quick log', true); }
 });
 
+function setPh(v) {
+  showPh = v; $('#phT').setAttribute('aria-pressed', v); $('#phT').textContent = v ? 'Photos on' : 'Photos off';
+  $('#phT').setAttribute('aria-label', v ? 'Photos shown in the list. Tap to hide them.' : 'Photos hidden from the list. Tap to show them.');
+  try { localStorage.setItem('divelog.ph', v ? '1' : '0'); } catch (e) {}
+  render();
+}
+$('#phT').onclick = () => setPh(!showPh);
+setPh(showPh);
 $('#q').oninput = render;
 $('#sort').onchange = render;
 document.addEventListener('click', e => {
@@ -1473,7 +1692,25 @@ function offerMerge(id) {
   $('#mergeDlg').showModal();
 }
 $('#mergeNo').onclick = () => $('#mergeDlg').close();
-$('#mergeGo').onclick = () => { $('#mergeDlg').close(); const n = mergeList.length; mergeList.forEach(d => put(d)); toast(`Added ${n} dive${n > 1 ? 's' : ''} to your account`); };
+$('#mergeGo').onclick = async () => {
+  $('#mergeDlg').close(); const n = mergeList.length;
+  for (const d of mergeList) {
+    if (d.photos?.some(p => p.s === 'l')) {
+      const out = [];
+      for (const p of d.photos) {
+        if (p.s !== 'l') { out.push(p); continue; }
+        const b = await idb.get(p.id).catch(() => null); if (!b) continue;
+        const data = await blobData(b);
+        phCache.set('c' + p.id, Promise.resolve(data));
+        phCol().doc(p.id).set({id: p.id, data}).catch(() => {});
+        out.push({...p, s: 'c'});
+      }
+      d.photos = out;
+    }
+    put(d);
+  }
+  toast(`Added ${n} dive${n > 1 ? 's' : ''} to your account`);
+};
 async function initCloud() {
   const cfg = window.DIVELOG_FIREBASE;
   if (!cfg || window.claude || window.self !== window.top) return;
@@ -1521,8 +1758,10 @@ $('#aDel').onclick = async () => {
   if (!delArmed) { delArmed = true; $('#aDel').textContent = 'Tap again to delete everything'; $('#aErr2').textContent = 'This deletes your account and every synced dive. Copy as CSV first if you want a backup.'; setTimeout(() => { delArmed = false; $('#aDel').textContent = 'Delete account'; }, 6000); return; }
   delArmed = false;
   try {
-    const snap = await fsCol.get();
-    for (let i = 0; i < snap.docs.length; i += 400) { const b = fbStore.batch(); snap.docs.slice(i, i + 400).forEach(x => b.delete(x.ref)); await b.commit(); }
+    for (const c of [fsCol, phCol()]) {
+      const snap = await c.get();
+      for (let i = 0; i < snap.docs.length; i += 400) { const b = fbStore.batch(); snap.docs.slice(i, i + 400).forEach(x => b.delete(x.ref)); await b.commit(); }
+    }
     await fbUser.delete();
     $('#acctDlg').close(); toast('Account deleted');
   } catch (x) { authErr(x, '#aErr2'); }
