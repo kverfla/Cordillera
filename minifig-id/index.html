@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d01012">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minifig ID">
+<meta name="application-name" content="Minifig ID">
+<meta name="msapplication-TileColor" content="#d01012">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Minifig ID</title>
 <meta name="description" content="Identify a LEGO minifigure from a photo by matching it against the BrickLink, Brickset and Rebrickable catalogs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,11 +29,11 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-se
 h1,h2,h3,h4{margin:0;line-height:1.15}
 a{color:var(--blue)}
 button,input{font:inherit;color:inherit}
-header{background:var(--red);color:#fff;padding:18px 20px 22px;position:relative;overflow:hidden}
+header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 22px calc(20px + env(safe-area-inset-left));position:relative;overflow:hidden}
 header::after{content:"";position:absolute;inset:auto 0 0 0;height:8px;background:radial-gradient(circle at 12px 8px,rgba(0,0,0,.18) 5px,transparent 6px) 0 0/24px 8px}
 header h1{font-size:28px;font-weight:700;letter-spacing:.3px}
 header p{margin:4px 0 0;opacity:.92}
-main{max-width:980px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:22px}
+main{max-width:980px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left));display:grid;gap:22px}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 section>h2{font-size:19px;margin-bottom:12px}
 .drop{border:3px dashed var(--line);border-radius:14px;min-height:220px;display:grid;place-items:center;text-align:center;padding:16px;cursor:pointer;position:relative;background:var(--soft);transition:border-color .15s}
@@ -84,16 +94,41 @@ details summary{cursor:pointer;font-weight:700;font-size:19px}
 .field small{color:var(--mute)}
 .warn{background:var(--soft);border-left:4px solid var(--yellow);padding:8px 12px;border-radius:6px;font-size:14px}
 .tips{margin:0;padding-left:20px;color:var(--mute);font-size:14px}
-footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 30px}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
+.banner{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--yellow);border-radius:16px;padding:12px 14px}
+.banner img{width:48px;height:48px;border-radius:11px}
+.banner strong{display:block}
+.banner p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.banner .acts{display:flex;gap:8px;align-items:center}
+.banner .btn{padding:8px 16px;font-size:15px}
+.x{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:var(--mute);padding:4px 6px}
+.offline{background:#1d1a14;color:#fff;text-align:center;font-size:14px;padding:6px 12px}
+.platforms{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:12px}
+.platforms div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.platforms div.this-device{border:2px solid var(--yellow);background:var(--soft)}
+.platforms h3{font-size:15px;margin-bottom:4px}
+.platforms ol{margin:0;padding-left:18px}
+@media (max-width:520px){.banner{grid-template-columns:40px 1fr auto;gap:10px;align-items:start}.banner img{width:40px;height:40px}.banner .acts{flex-direction:column-reverse;align-items:flex-end}}
+@media (display-mode:standalone){header h1{font-size:24px}}
 </style>
 </head>
 <body>
+<div class="offline" id="offline" hidden>You're offline. Your saved figures are here; identifying a photo needs a connection.</div>
 <header>
   <h1>Minifig ID</h1>
   <p>Snap a minifigure, find it in the BrickLink, Brickset and Rebrickable catalogs.</p>
 </header>
 
 <main>
+  <div class="banner" id="install" hidden role="region" aria-label="Install the app">
+    <img src="icons/icon-192.png" alt="">
+    <div><strong id="installTitle"></strong><p id="installText"></p></div>
+    <div class="acts">
+      <button class="btn" id="installGo" type="button" hidden>Install</button>
+      <button class="x" id="installX" type="button" aria-label="Dismiss">×</button>
+    </div>
+  </div>
+
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
     <label class="drop" id="drop">
@@ -149,6 +184,22 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 30px}
     </details>
   </section>
 
+  <section>
+    <details id="installHelp">
+      <summary>Install the app</summary>
+      <p class="hint" id="installedNote" hidden>You're using the installed app.</p>
+      <p class="hint">Minifig ID installs straight from this page — no app store. Your device's instructions are highlighted.</p>
+      <div class="row"><button class="btn" type="button" data-install hidden>Install on this device</button></div>
+      <div class="platforms">
+        <div data-platform="iphone"><h3>iPhone</h3><ol><li>Open this page in Safari.</li><li>Tap Share (on newer iOS, under the ⋯ button).</li><li>Choose “Add to Home Screen”, then Add.</li></ol></div>
+        <div data-platform="ipad"><h3>iPad</h3><ol><li>Open this page in Safari.</li><li>Tap Share at the top right.</li><li>Choose “Add to Home Screen”, then Add.</li></ol></div>
+        <div data-platform="android"><h3>Android</h3><ol><li>Open this page in Chrome.</li><li>Tap Install when offered, or ⋮ › “Install app”.</li><li>Then share photos to Minifig ID from your gallery.</li></ol></div>
+        <div data-platform="mac"><h3>Mac</h3><ol><li>Safari: File › Add to Dock.</li><li>Chrome or Edge: the install icon in the address bar, or menu › “Install Minifig ID”.</li></ol></div>
+        <div data-platform="windows"><h3>Windows</h3><ol><li>Open this page in Edge or Chrome.</li><li>Click the install icon in the address bar, or menu › Apps › “Install Minifig ID”.</li><li>It appears in the Start menu; right-click a photo › Open with › Minifig ID.</li></ol></div>
+      </div>
+    </details>
+  </section>
+
   <section aria-labelledby="h-tips">
     <h2 id="h-tips">Tips for a good match</h2>
     <ul class="tips">
@@ -166,5 +217,6 @@ footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 30px}
 </footer>
 
 <script type="module" src="app.js"></script>
+<script type="module" src="install.js"></script>
 </body>
 </html>

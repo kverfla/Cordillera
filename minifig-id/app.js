@@ -57,6 +57,12 @@ document.addEventListener("paste", (e) => {
   if (item) loadPhoto(item.getAsFile());
 });
 
+// Photos shared into the installed app, or opened with it (see install.js).
+window.addEventListener("minifig:photo", async (e) => {
+  await loadPhoto(e.detail);
+  if (photo) $("#identify").click();
+});
+
 async function loadPhoto(file) {
   try {
     photo = await preparePhoto(file);

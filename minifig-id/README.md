@@ -4,6 +4,34 @@ A static web app that identifies a LEGO minifigure from a photo and links it to
 BrickLink, Brickset and Rebrickable. There's no build step and no server: open
 `index.html` from any static host (e.g. GitHub Pages).
 
+## Installing it as an app
+
+Minifig ID is an installable web app (PWA). One copy, hosted on any HTTPS static host,
+installs on every platform without an app store:
+
+| Device | How to install | Extras once installed |
+|---|---|---|
+| iPhone / iPad | Safari › Share › **Add to Home Screen** | Full-screen, camera picker |
+| Android | Chrome › **Install** prompt (or ⋮ › Install app) | Shows up in the share sheet: share a photo from Gallery or Camera straight to Minifig ID |
+| Mac | Safari › File › **Add to Dock**, or the install icon in Chrome/Edge | Own window and Dock icon; "Open with" for images (Chrome/Edge) |
+| Windows | Edge or Chrome › install icon in the address bar | Start menu entry; right-click a photo › Open with › Minifig ID; shows in the Windows share sheet |
+
+The page detects the device and shows the matching instructions, or an **Install**
+button where the browser supports one. The "Install the app" panel lists every platform.
+The installed app opens instantly and works offline for your saved figures (their
+catalog pictures are cached). Identifying a new photo needs a connection.
+
+It must be served over **HTTPS** (or `localhost`) for install and offline to work. With
+GitHub Pages turned on for this repository, the app would be at
+`https://<owner>.github.io/<repo>/minifig-id/`.
+
+When you change any app file, bump `VERSION` in `sw.js` so installed copies pick up
+the new files.
+
+To list it in the Microsoft Store, Google Play or the App Store, feed the hosted URL to
+[PWABuilder](https://www.pwabuilder.com). It wraps the same app into store packages,
+which need developer accounts.
+
 ## How it identifies a figure
 
 1. **Photo search (no key needed):** the photo is shrunk to 1280 px and sent to
@@ -45,6 +73,8 @@ deployment, move the Claude call behind a small server.
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
 - `sources.js`: Brickognize and Rebrickable clients, catalog link builders, photo resizing
+- `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
+- `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline
 - `claude.js`: the Claude call (structured JSON output, refusal fallback, retries without catalog images if Claude can't fetch them)
 - `vendor/anthropic-sdk-1.21.0.mjs`: `@anthropic-ai/sdk` 1.21.0 bundled for the browser with esbuild
 
