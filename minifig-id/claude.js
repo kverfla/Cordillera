@@ -159,7 +159,9 @@ const DETECT_SCHEMA = {
  * Claude sees it unresized).
  */
 export async function detectFigures(apiKey, photo, { signal, kind = "fig" } = {}) {
-  const what = kind === "fig"
+  const what = kind === "auto"
+    ? "every LEGO minifigure in it, and every loose minifigure part that isn't on a figure (a torso, legs, head, hair or headgear, or accessory lying on its own). For each, give a tight bounding box in absolute pixel coordinates of this image: x0,y0 is the top-left corner and x1,y1 the bottom-right. For an assembled figure, include its hair or headgear and anything it holds."
+    : kind === "fig"
     ? "every LEGO minifigure in it (assembled figures, including ones lying down or partly hidden; not loose parts or brick-built figures). For each, give a tight bounding box in absolute pixel coordinates of this image: x0,y0 is the top-left corner and x1,y1 the bottom-right. Include the figure's hair or headgear and anything it holds."
     : `every ${PART_WORDS[kind] || PART_WORDS.part} in it, loose or on a figure. For each, give a tight bounding box around just that part in absolute pixel coordinates of this image: x0,y0 is the top-left corner and x1,y1 the bottom-right.`;
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });

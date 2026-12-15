@@ -64,19 +64,27 @@ figures use Rebrickable's 800 px photo, and parts show any extra angles
 Brickognize has. Your own photo shows alongside for comparison. Use the arrows,
 arrow keys or a swipe to step through the results in that list.
 
-**Parts:** choose what the photo shows first: Whole minifigure, Torso, Legs, Head,
-Hair & headgear, Accessory, or Other part. A part photo goes to Brickognize's
-parts recognizer (up to 50 look-alikes), and results are limited to that kind of
-part using BrickLink's category. If none is of that kind, the closest parts of
-any kind are shown with a note. For a torso, the minifigures with a similar-looking
-torso are listed under the matches. Part results link to the BrickLink part page,
-BrickLink's list of minifigures with that part, and a Rebrickable search. Claude
-gets a part-specific prompt. Picked parts go into My collection, marked "Part".
-Marking boxes works the same way. For a part still on a figure, a tight box
-around just that part gives the best results.
+**Minifigure or part, worked out for you:** there's nothing to choose. Each photo,
+or each marked box, first goes to Brickognize's general recognizer, which compares
+it with minifigures and parts together. If the closest part looks more alike than
+the closest minifigure, it's treated as that part, and BrickLink's category says
+which kind: torso, legs, head, hair/headgear or accessory. Otherwise it's a whole
+minifigure. The result says "Looks like a torso" (or whatever it found), with
+"Not right? Search as:" buttons to search again as another kind. A marked box is
+judged and part-searched exactly as drawn. The usual small margin around it would
+take in bits of the head and legs around a torso still on a figure, and that
+would look like a whole figure.
 
-**Several figures in one photo:** tap "Mark figures" and drag a box around each
-figure, or, with a Claude key, "Find figures automatically". Each box is cropped
+A part photo goes to Brickognize's parts recognizer (up to 50 look-alikes), and
+results are limited to that kind of part. For a torso, the minifigures with a
+similar-looking torso are listed under the matches. Part results link to the
+BrickLink part page, BrickLink's list of minifigures with that part, and a
+Rebrickable search. Claude gets a part-specific prompt. Picked parts go into My
+collection, marked "Part". Detection is weakest on plain parts with little print,
+such as plain legs. Use "Search as" for those.
+
+**Several figures or parts in one photo:** tap "Mark figures or parts" and drag
+a box around each one, or, with a Claude key, "Find them automatically". Each box is cropped
 from the full-resolution photo and identified separately.
 
 **Catalog links:** a figure with a BrickLink ID (from the photo search) links

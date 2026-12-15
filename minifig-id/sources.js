@@ -7,13 +7,15 @@ const BRICKOGNIZE = "https://api.brickognize.com/predict";
 /**
  * Brickognize's photo search. It ranks catalog items by how much they look like
  * the photo, so every candidate it returns is a look-alike, best first.
- * `what` is "figs" (whole minifigures) or "parts". Returns { items, box }, where
+ * `what` is "figs" (whole minifigures), "parts", or "" for both together.
+ * Returns { items, box }, where
  * box is the object Brickognize found, in the image's pixels.
  */
 export async function brickognizeSearch(blob, { what = "figs", topK = 30, minScore = 0.2, signal } = {}) {
   const form = new FormData();
   form.append("query_image", blob, "photo.jpg");
-  const url = `${BRICKOGNIZE}/${what}/?top_k_items=${topK}&min_similarity_items=${minScore}`;
+  // what: "figs", "parts", or "" for the general recognizer (figures, parts and sets together)
+  const url = `${BRICKOGNIZE}/${what ? `${what}/` : ""}?top_k_items=${topK}&min_similarity_items=${minScore}`;
   const res = await fetch(url, { method: "POST", body: form, signal });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -26,7 +28,7 @@ export async function brickognizeSearch(blob, { what = "figs", topK = 30, minSco
     const isPart = item.type === "part" || what === "parts";
     return {
       key: isPart ? `bl:P:${item.id}` : `bl:${item.id}`, // figure keys unchanged, so saved figures still match
-      kind: isPart ? partKind(item.category) : "fig",
+      kind: isPart ? partKind(item.category) : item.type === "set" ? "set" : "fig",
       source: "Brickognize",
       bricklinkId: item.id || null,
       rebrickableId: null,

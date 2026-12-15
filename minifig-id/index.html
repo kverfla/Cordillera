@@ -73,6 +73,9 @@ section>h2{font-size:19px;margin-bottom:12px}
 .kinds-label{font-size:14px;color:var(--mute);margin-right:4px}
 .kinds .tool{padding:6px 12px}
 .subhead{font-size:15px;margin:6px 0 0}
+.kind-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.kind-row>span:first-child{font-weight:700}
+.kind-row .tool{padding:4px 10px;font-size:13px}
 .figs-of{display:grid;gap:8px;grid-column:1/-1}
 .figs-of>.linkish{padding:0}
 .figs-of .match{grid-template-columns:64px 1fr;padding:8px;gap:8px}
@@ -213,19 +216,9 @@ button.thumb{border:0;padding:0;cursor:zoom-in;width:100%}
 
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
-    <div class="kinds" id="photoKind" role="group" aria-label="What's in the photo?">
-      <span class="kinds-label">What's in the photo?</span>
-      <button type="button" class="tool" data-kind="fig" aria-pressed="true">Whole minifigure</button>
-      <button type="button" class="tool" data-kind="torso" aria-pressed="false">Torso</button>
-      <button type="button" class="tool" data-kind="legs" aria-pressed="false">Legs</button>
-      <button type="button" class="tool" data-kind="head" aria-pressed="false">Head</button>
-      <button type="button" class="tool" data-kind="headgear" aria-pressed="false">Hair &amp; headgear</button>
-      <button type="button" class="tool" data-kind="accessory" aria-pressed="false">Accessory</button>
-      <button type="button" class="tool" data-kind="part" aria-pressed="false">Other part</button>
-    </div>
     <label class="drop" id="drop">
-      <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of one or more minifigures">
-      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>One figure or a group · or drop / paste an image here</span></span>
+      <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of minifigures or minifigure parts">
+      <span class="prompt"><strong>Tap to take or choose a photo</strong><span>A minifigure, a part such as a torso, or a group · or drop / paste an image here</span></span>
     </label>
     <div id="editor" hidden>
       <div class="stage" id="stage">
