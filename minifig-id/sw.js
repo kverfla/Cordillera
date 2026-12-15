@@ -1,9 +1,9 @@
 // Minifig ID offline support. Bump VERSION whenever the app's files change.
-const VERSION = "minifig-v3";
+const VERSION = "minifig-v4";
 const IMAGES = "minifig-images-v1";
 const SHARED = "minifig-shared";
 const CORE = [
-  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js", "./collection.js",
+  "./", "./index.html", "./app.js", "./sources.js", "./claude.js", "./install.js", "./catalog.js", "./collection.js", "./sync.js",
   "./manifest.webmanifest", "./vendor/anthropic-sdk-1.21.0.mjs",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
 ];
@@ -43,6 +43,20 @@ self.addEventListener("fetch", (e) => {
           return r;
         })
         .catch(() => caches.match("./index.html")),
+    );
+    return;
+  }
+
+  // Sync settings: network first, so a changed config takes effect.
+  if (url.origin === location.origin && url.pathname.endsWith("/firebase-config.js")) {
+    e.respondWith(
+      fetch(req)
+        .then((r) => {
+          const copy = r.clone();
+          caches.open(VERSION).then((c) => c.put(req, copy));
+          return r;
+        })
+        .catch(() => caches.match(req)),
     );
     return;
   }

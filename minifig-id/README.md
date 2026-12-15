@@ -64,6 +64,14 @@ only Rebrickable's long names, which BrickLink and Brickset searches don't match
 They link instead to the set the figure comes in: Brickset's "minifigs in set" page
 and BrickLink's set inventory list that set's few figures, this one among them.
 
+## Sign-in and sync
+
+**Sign in** (top right) keeps the collection on every device: Google, or email
+and password, through Firebase. It uses the same Firebase project and accounts as
+the Dive log. Signed out, the collection stays on the device as before. See
+[SYNC_SETUP.md](SYNC_SETUP.md): the updated database rules must be published in the
+Firebase console before sync works.
+
 ## Name search
 
 Name search needs no key and works offline. It runs in the browser over
@@ -101,7 +109,8 @@ deployment, move the Claude call behind a small server.
 - `index.html`: page and styles
 - `app.js`: UI and the identification pipeline
 - `sources.js`: Brickognize client, catalog link builders, photo resizing and cropping
-- `collection.js`: the user's collection and the "already identified" check
+- `collection.js`: the user's collection (on the device, or in the account when signed in) and the "already identified" check
+- `sync.js`, `firebase-config.js`, `vendor/firebase-13.4.0/`: sign-in and sync (Firebase compat SDK 13.4.0, same build as the Dive log)
 - `catalog.js` + `data/catalog.json`: the bundled, keyless name search (`tools/build-catalog.py` builds the data)
 - `install.js`: service worker registration, per-platform install prompts, shared/opened photos, offline notice
 - `manifest.webmanifest`, `sw.js`, `icons/`, `screenshots/`: what makes it installable and work offline
