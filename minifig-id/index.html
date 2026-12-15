@@ -69,6 +69,14 @@ section>h2{font-size:19px;margin-bottom:12px}
 .tool:disabled{opacity:.5}
 .tool input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 #boxHint{text-align:center;font-size:14px}
+.kinds{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.kinds-label{font-size:14px;color:var(--mute);margin-right:4px}
+.kinds .tool{padding:6px 12px}
+.subhead{font-size:15px;margin:6px 0 0}
+.figs-of{display:grid;gap:8px;grid-column:1/-1}
+.figs-of>.linkish{padding:0}
+.figs-of .match{grid-template-columns:64px 1fr;padding:8px;gap:8px}
+.figs-of .info h4{font-size:14px}
 .figure-group{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px;margin-bottom:14px;background:var(--bg)}
 .figure-group:last-child{margin-bottom:0}
 .group-head{background:none;color:inherit;padding:0;display:flex;gap:12px;align-items:flex-start}
@@ -187,6 +195,16 @@ dialog::backdrop{background:rgba(20,16,8,.45)}
 
   <section aria-labelledby="h-photo">
     <h2 id="h-photo">1. Your photo</h2>
+    <div class="kinds" id="photoKind" role="group" aria-label="What's in the photo?">
+      <span class="kinds-label">What's in the photo?</span>
+      <button type="button" class="tool" data-kind="fig" aria-pressed="true">Whole minifigure</button>
+      <button type="button" class="tool" data-kind="torso" aria-pressed="false">Torso</button>
+      <button type="button" class="tool" data-kind="legs" aria-pressed="false">Legs</button>
+      <button type="button" class="tool" data-kind="head" aria-pressed="false">Head</button>
+      <button type="button" class="tool" data-kind="headgear" aria-pressed="false">Hair &amp; headgear</button>
+      <button type="button" class="tool" data-kind="accessory" aria-pressed="false">Accessory</button>
+      <button type="button" class="tool" data-kind="part" aria-pressed="false">Other part</button>
+    </div>
     <label class="drop" id="drop">
       <input type="file" id="photo" class="photo-input" accept="image/*" aria-label="Choose or take a photo of one or more minifigures">
       <span class="prompt"><strong>Tap to take or choose a photo</strong><span>One figure or a group · or drop / paste an image here</span></span>
@@ -219,6 +237,16 @@ dialog::backdrop{background:rgba(20,16,8,.45)}
 
   <section aria-labelledby="h-name">
     <h2 id="h-name">Know the name? Search the catalogs</h2>
+    <div class="kinds" id="nameKind" role="group" aria-label="Search for">
+      <span class="kinds-label">Search for</span>
+      <button type="button" class="tool" data-kind="fig" aria-pressed="true">Minifigures</button>
+      <button type="button" class="tool" data-kind="torso" aria-pressed="false">Torsos</button>
+      <button type="button" class="tool" data-kind="legs" aria-pressed="false">Legs</button>
+      <button type="button" class="tool" data-kind="head" aria-pressed="false">Heads</button>
+      <button type="button" class="tool" data-kind="headgear" aria-pressed="false">Hair &amp; headgear</button>
+      <button type="button" class="tool" data-kind="accessory" aria-pressed="false">Accessories</button>
+      <button type="button" class="tool" data-kind="part" aria-pressed="false">All parts</button>
+    </div>
     <form class="inline" id="nameSearch">
       <input type="search" id="nameQuery" placeholder="e.g. Luke Skywalker Hoth, Bunny Suit, 75192" aria-label="Minifigure name, theme or set number" enterkeyhint="search">
       <button class="btn" type="submit">Search</button>
