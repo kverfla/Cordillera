@@ -8,6 +8,13 @@ service cloud.firestore {
         && request.resource.data.id == diveId
         && request.resource.data.size() < 60;   // a dive has fewer than 60 fields
     }
+    // Minifig ID: each signed-in person can read and write only their own collection.
+    match /users/{uid}/minifigs/{figId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.key is string
+        && request.resource.data.size() < 20;   // a saved figure has fewer than 20 fields
+    }
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

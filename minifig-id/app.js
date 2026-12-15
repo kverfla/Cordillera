@@ -590,7 +590,7 @@ function renderCollection() {
   root.innerHTML = "";
   $("#savedCount").textContent = saved.length ? `(${saved.length})` : "";
   if (!saved.length) {
-    root.append(el("p", { class: "hint" }, "Figures you identify (“This is it”) or add from search appear here, on this device."));
+    root.append(el("p", { class: "hint" }, "Figures you identify (“This is it”) or add from search appear here. Sign in to keep them on all your devices."));
     return;
   }
   saved.forEach((s) => {
