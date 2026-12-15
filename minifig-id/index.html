@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d01012">
+<title>Minifig ID</title>
+<meta name="description" content="Identify a LEGO minifigure from a photo by matching it against the BrickLink, Brickset and Rebrickable catalogs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffdf6,#15130e);--ink:light-dark(#1d1a14,#f4efe2);--mute:light-dark(#6b6352,#b3aa95);
+--card:light-dark(#ffffff,#211e17);--line:light-dark(#e7dfc9,#3a3427);--soft:light-dark(#fff4cf,#2b2618);
+--red:#d01012;--redink:light-dark(#b00d0f,#ff6b6b);--yellow:#ffcf00;--blue:light-dark(#0055bf,#6fa8ff);--green:light-dark(#237841,#5ccf86)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
+h1,h2,h3,h4{margin:0;line-height:1.15}
+a{color:var(--blue)}
+button,input{font:inherit;color:inherit}
+header{background:var(--red);color:#fff;padding:18px 20px 22px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;inset:auto 0 0 0;height:8px;background:radial-gradient(circle at 12px 8px,rgba(0,0,0,.18) 5px,transparent 6px) 0 0/24px 8px}
+header h1{font-size:28px;font-weight:700;letter-spacing:.3px}
+header p{margin:4px 0 0;opacity:.92}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:22px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+section>h2{font-size:19px;margin-bottom:12px}
+.drop{border:3px dashed var(--line);border-radius:14px;min-height:220px;display:grid;place-items:center;text-align:center;padding:16px;cursor:pointer;position:relative;background:var(--soft);transition:border-color .15s}
+.drop.over{border-color:var(--red)}
+.drop img{display:none;max-height:340px;max-width:100%;border-radius:10px}
+.drop.has-photo img{display:block}
+.drop.has-photo .prompt{display:none}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.prompt strong{display:block;font-size:18px}
+.prompt span{color:var(--mute);font-size:14px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.btn{background:var(--yellow);color:#1d1a14;border:0;border-radius:999px;padding:12px 24px;font-weight:700;font-size:17px;cursor:pointer;box-shadow:0 3px 0 #c9a200}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn:not(:disabled):active{transform:translateY(2px);box-shadow:0 1px 0 #c9a200}
+#modeNote{color:var(--mute);font-size:13px}
+#steps{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px;font-size:15px}
+#steps li::before{display:inline-block;width:1.4em}
+#steps li.working::before{content:"…";color:var(--mute)}
+#steps li.ok::before{content:"✓";color:var(--green);font-weight:700}
+#steps li.fail::before{content:"✕";color:var(--redink);font-weight:700}
+#steps .detail{color:var(--mute)}
+#error{color:var(--redink);font-weight:500;margin:12px 0 0}
+#summary{background:var(--soft);border-radius:12px;padding:14px;margin-bottom:14px}
+#summary h3{font-size:20px}
+#summary .theme{color:var(--mute);margin:2px 0 8px;font-size:14px}
+#summary p{margin:6px 0}
+.matches,#matches{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.match{display:grid;grid-template-columns:110px 1fr;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.match.top{border:2px solid var(--yellow);box-shadow:0 0 0 3px light-dark(#fff4cf,#3b3216)}
+.thumb{background:#fff;border-radius:8px;display:grid;place-items:center;aspect-ratio:3/4;overflow:hidden;color:#888;font-size:12px}
+.thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.info{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.info h4{font-size:16px}
+.badge{background:var(--red);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
+.meta{color:var(--mute);font-size:13px;margin:0}
+.verdict{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;border:1px solid currentColor}
+.verdict.exact{color:var(--green)}.verdict.variant{color:var(--blue)}.verdict.different{color:var(--mute)}
+.meter{width:100%}
+.meter .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.meter .bar span{display:block;height:100%;background:var(--red)}
+.meter .pct{font-size:12px;color:var(--mute)}
+.reason{font-size:14px;margin:0}
+.links{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin:0;align-items:center}
+.save,.remove{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;cursor:pointer}
+.save:disabled{opacity:.6;cursor:default}
+.empty,.hint{color:var(--mute);margin:0}
+#notes{color:var(--mute);font-size:14px}
+form.inline{display:flex;gap:8px;flex-wrap:wrap}
+form.inline input{flex:1 1 220px}
+input[type=text],input[type=password]{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:16px;width:100%}
+#nameResults{margin-top:12px;display:grid;gap:12px}
+.saved-list{display:grid;gap:10px}
+.saved-item{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+.saved-item img,.saved-item .noimg{width:56px;height:70px;object-fit:contain;background:#fff;border-radius:6px}
+.saved-item div{display:flex;flex-direction:column;gap:2px}
+details summary{cursor:pointer;font-weight:700;font-size:19px}
+.field{display:grid;gap:4px;margin:12px 0}
+.field small{color:var(--mute)}
+.warn{background:var(--soft);border-left:4px solid var(--yellow);padding:8px 12px;border-radius:6px;font-size:14px}
+.tips{margin:0;padding-left:20px;color:var(--mute);font-size:14px}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Minifig ID</h1>
+  <p>Snap a minifigure, find it in the BrickLink, Brickset and Rebrickable catalogs.</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-photo">
+    <h2 id="h-photo">1. Your photo</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="photo" accept="image/*" capture="environment" aria-label="Choose or take a photo of a minifigure">
+      <img id="preview" alt="Your minifigure photo">
+      <span class="prompt"><strong>Take or choose a photo</strong><span>or drop / paste an image here</span></span>
+    </label>
+    <div class="row">
+      <button class="btn" id="identify" type="button" disabled>Identify</button>
+      <span id="modeNote"></span>
+    </div>
+    <ol id="steps" hidden aria-live="polite"></ol>
+    <p id="error" role="alert" hidden></p>
+  </section>
+
+  <section id="results" aria-labelledby="h-results" hidden>
+    <h2 id="h-results">2. Matches</h2>
+    <div id="summary" hidden></div>
+    <div id="matches"></div>
+    <p id="notes"></p>
+  </section>
+
+  <section aria-labelledby="h-name">
+    <h2 id="h-name">Know the name? Search the catalogs</h2>
+    <form class="inline" id="nameSearch">
+      <input type="text" id="nameQuery" placeholder="e.g. Luke Skywalker Hoth, Series 7 Bunny Suit Guy" aria-label="Minifigure name">
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <div id="nameResults"></div>
+  </section>
+
+  <section aria-labelledby="h-saved">
+    <h2 id="h-saved">My figures <span id="savedCount"></span></h2>
+    <div class="saved-list" id="saved"></div>
+  </section>
+
+  <section>
+    <details>
+      <summary>Settings</summary>
+      <form id="settingsForm">
+        <p class="hint">The photo search works without any keys. Two optional keys make identification sharper:</p>
+        <label class="field">Claude API key
+          <input type="password" id="claudeKey" autocomplete="off" placeholder="sk-ant-…">
+          <small>Claude looks at your photo next to each catalog picture, ranks them, and explains the differences between near-identical variants. Get a key at console.anthropic.com.</small>
+        </label>
+        <label class="field">Rebrickable API key
+          <input type="password" id="rebrickableKey" autocomplete="off">
+          <small>Free from your Rebrickable account settings (API tab). Used to pull extra candidates from Rebrickable's minifig catalog, and for name search.</small>
+        </label>
+        <p class="warn">Keys are stored only in this browser and sent straight to Anthropic and Rebrickable. Don't use this on a shared computer, and use a key with a spending limit.</p>
+        <div class="row"><button class="btn" type="submit">Save keys</button><span id="settingsSaved" aria-live="polite"></span></div>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-tips">
+    <h2 id="h-tips">Tips for a good match</h2>
+    <ul class="tips">
+      <li>Stand the figure upright, facing the camera, against a plain light background.</li>
+      <li>Fill the frame with the figure and keep it in focus; avoid strong glare on printed torsos.</li>
+      <li>Keep its original hair/helmet and accessories on: they're often what tells variants apart.</li>
+      <li>Not sure? Try a second photo from the back — back prints separate many variants.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  Photo search by Brickognize. Catalog data from BrickLink, Brickset and Rebrickable.
+  LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this app.
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+// Optional Claude vision step: compares the user's photo with candidate
+// catalog images, ranks them, and suggests catalog search terms.
+import Anthropic from "./vendor/anthropic-sdk-1.21.0.mjs";
+
+const MODEL = "claude-opus-5-5";
+
+const SYSTEM = `You identify LEGO minifigures from photos for collectors.
+You get one photo of a real minifigure, and a numbered list of catalog candidates, usually each with its catalog picture (BrickLink-style IDs such as sw0001a, or Rebrickable IDs such as fig-000123).
+Compare the photo against every candidate closely: torso print, leg print or dual moulding, face print (and whether there is a back print or alternate face if visible), hair or headgear piece and colour, accessories, and colour shades. Minifigures often have many near-identical variants that differ only in one printed detail, so say what distinguishes them.
+Verdicts: "exact" when every visible detail matches; "variant" when it is the same character but a different version; "different" otherwise. Confidence is 0-100 that the candidate is exactly the figure in the photo.
+If parts look swapped from different figures (a custom or mixed figure), say so in the description.
+search_queries: 2-4 short catalog search phrases (character name, theme, distinctive features) that would find this exact figure in the BrickLink, Brickset or Rebrickable minifig catalogs. Use the names those catalogs use.`;
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    description: { type: "string", description: "What the figure in the photo looks like, part by part." },
+    best_guess: { type: "string", description: "Your own best name for the figure, catalog style." },
+    theme: { type: "string" },
+    search_queries: { type: "array", items: { type: "string" } },
+    rankings: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          candidate: { type: "integer", description: "The candidate number from the list." },
+          confidence: { type: "integer" },
+          verdict: { type: "string", enum: ["exact", "variant", "different"] },
+          reason: { type: "string" },
+        },
+        required: ["candidate", "confidence", "verdict", "reason"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["description", "best_guess", "theme", "search_queries", "rankings"],
+  additionalProperties: false,
+};
+
+function candidateLabel(c, i) {
+  const id = c.bricklinkId || c.rebrickableId || "no id";
+  return `Candidate ${i + 1}: ${c.name} (${id}, from ${c.source})`;
+}
+
+function buildContent(photo, candidates, withImages) {
+  const content = [
+    { type: "text", text: "The photo to identify:" },
+    { type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo.base64 } },
+  ];
+  if (!candidates.length) {
+    content.push({ type: "text", text: "There are no catalog candidates yet. Leave rankings empty and focus on the description, best guess and search queries." });
+    return content;
+  }
+  candidates.forEach((c, i) => {
+    content.push({ type: "text", text: candidateLabel(c, i) });
+    if (withImages && c.imageUrl) content.push({ type: "image", source: { type: "url", url: c.imageUrl } });
+  });
+  content.push({ type: "text", text: withImages ? "Rank every candidate against the photo." : "The candidate pictures could not be loaded; judge from the names and your catalog knowledge, and keep confidences modest." });
+  return content;
+}
+
+/**
+ * Ask Claude to compare the photo with the candidates.
+ * Returns { description, best_guess, theme, search_queries, rankings } with
+ * rankings keyed by candidate index (0-based).
+ */
+export async function analyzeWithClaude(apiKey, photo, candidates, { signal } = {}) {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+
+  const send = (withImages) =>
+    client.beta.messages.create(
+      {
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
+        system: SYSTEM,
+        messages: [{ role: "user", content: buildContent(photo, candidates, withImages) }],
+      },
+      { signal },
+    );
+
+  let response;
+  try {
+    response = await send(true);
+  } catch (err) {
+    // A catalog image URL Claude can't fetch fails the whole request: retry without them.
+    if (err instanceof Anthropic.BadRequestError && candidates.length && /image|url/i.test(err.message)) {
+      response = await send(false);
+    } else {
+      throw err;
+    }
+  }
+
+  if (response.stop_reason === "refusal") {
+    throw new Error("Claude declined to analyze this photo.");
+  }
+  if (response.stop_reason === "max_tokens") {
+    throw new Error("Claude's answer was cut off; try again.");
+  }
+  const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Claude's answer could not be read.");
+  }
+  parsed.rankings = (parsed.rankings || [])
+    .filter((r) => Number.isInteger(r.candidate) && r.candidate >= 1 && r.candidate <= candidates.length)
+    .map((r) => ({ ...r, index: r.candidate - 1, confidence: Math.max(0, Math.min(100, r.confidence)) }));
+  return parsed;
+}
+
+/** Turn an SDK error into a short message for the page. */
+export function describeClaudeError(err) {
+  if (err instanceof Anthropic.AuthenticationError) return "Claude rejected the API key. Check it in Settings.";
+  if (err instanceof Anthropic.PermissionDeniedError) return "This API key can't use the model.";
+  if (err instanceof Anthropic.RateLimitError) return "Claude is rate-limiting this key; wait a minute and try again.";
+  if (err instanceof Anthropic.APIConnectionError) return "Couldn't reach the Claude API.";
+  if (err instanceof Anthropic.APIError) return `Claude API error ${err.status ?? ""}: ${err.message}`;
+  return err?.message || String(err);
+}
