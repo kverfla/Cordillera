@@ -140,6 +140,17 @@ export class Avatar {
       ["R", "L"].map((s) => ({ bone: b(`${n}.${s}`), pos: b(`${n}.${s}`).position.clone(), inner: n === "oculi01", side: s })));
     this.lids = ["R", "L"].map((s) => ({ up: b(`orbicularis03.${s}`), lo: b(`orbicularis04.${s}`) }))
       .map((l) => ({ ...l, upQ: l.up.quaternion.clone(), loQ: l.lo.quaternion.clone() }));
+    // Body that follows the hands: the chest turns a little, the shoulders lift with high arms.
+    this.spine = ["spine03", "spine02", "spine01"].map((n) => ({ bone: b(n), q: this.wq(b(n)) }));
+    this.clavicles = {};
+    for (const s of ["R", "L"]) {
+      const bone = b(`clavicle.${s}`);
+      this.clavicles[s] = {
+        bone, q: bone.quaternion.clone(), axis: new Vector3(0, 0, 1).applyQuaternion(this.wq(bone).invert()),
+        S0: this.wp(b(`upperarm01.${s}`)).y,
+      };
+    }
+    this.body = { yaw: 0, lift: { R: 0, L: 0 } };
 
     this.loaded = true;
     if (this.pose) this.setPose(this.pose);
@@ -307,7 +318,7 @@ export class Avatar {
       W.copy(pivotW).sub(pv.applyQuaternion(q));
     }
     const prev = this.prevElbow[side];
-    if (prev) E = prev.clone().lerp(E, 0.5);
+    if (prev) E = prev.clone().lerp(E, this.ease.elbow);
     E = S.clone().add(E.clone().sub(S).setLength(UPPER_ARM));
     this.prevElbow[side] = E.clone();
 
@@ -318,7 +329,7 @@ export class Avatar {
     if (h.lengthSq() < 1e-6 * u.lengthSq() * f.lengthSq()) h = ph ? ph.clone() : r.h.clone();
     h.normalize();
     // Ease the elbow's bend axis between frames, so the forearm never snaps its twist.
-    if (ph) h = ph.clone().lerp(h, 0.35).normalize();
+    if (ph) h = ph.clone().lerp(h, this.ease.hinge).normalize();
     this.prevHinge[side] = h.clone();
 
     const R0 = deltaQ(r.u, r.h, u, h);
@@ -353,10 +364,36 @@ export class Avatar {
     }
   }
 
-  setPose(pose) {
+  // dt: seconds since the last pose, so smoothing runs at the same pace at any frame rate.
+  setPose(pose, dt = 1 / 60) {
     this.pose = pose;
     if (!this.loaded) return;
+    const follow = (rate) => 1 - Math.exp(-rate * Math.min(dt, 0.1));
+    this.ease = { elbow: follow(35), hinge: follow(25) };
+    this.poseBody(pose, follow(4), follow(8));
     for (const side of ["R", "L"]) this.poseArm(side, pose[side]);
+  }
+
+  // The chest turns slightly toward where the hands are working, and a shoulder lifts when its
+  // elbow comes up, as a real signer's does. The head keeps its own aim (poseFace).
+  poseBody(pose, turnRate, liftRate) {
+    const B = this.body;
+    const x = (pose.R.pos[0] + pose.L.pos[0]) / 2; // world x: negative toward the signer's right
+    const yaw = Math.min(0.05, Math.max(-0.05, x * 0.35));
+    B.yaw += (yaw - B.yaw) * turnRate;
+    [0.35, 0.7, 1].forEach((k, i) => {
+      const { bone, q } = this.spine[i];
+      this.setWorld(bone, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), B.yaw * k).multiply(q));
+    });
+    for (const side of ["R", "L"]) {
+      const c = this.clavicles[side];
+      const E = this.prevElbow[side];
+      const lift = E ? Math.min(0.16, Math.max(0, (E.y - (c.S0 - 0.2)) * 0.9)) : 0;
+      B.lift[side] += (lift - B.lift[side]) * liftRate;
+      const angle = side === "R" ? -B.lift[side] : B.lift[side];
+      c.bone.quaternion.copy(c.q).multiply(new Quaternion().setFromAxisAngle(c.axis, angle));
+      c.bone.updateMatrixWorld(true);
+    }
   }
 
   // brows: -1 (furrowed, wh-question) .. 1 (raised, yes/no question); nod/shake/tilt: radians.

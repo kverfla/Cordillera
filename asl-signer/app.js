@@ -3,7 +3,7 @@
 import { Avatar } from "./avatar.js";
 import { translate, glossText, DICTIONARY } from "./gloss.js";
 import { SIGNS, letterSign, numberSign, SIGN_NOTES } from "./signs.js";
-import { buildTimeline, sample, readyPose, resolveSign } from "./pose.js";
+import { buildTimeline, sample, restPose, resolveSign } from "./pose.js";
 
 const $ = (s) => document.querySelector(s);
 const els = {
@@ -32,7 +32,7 @@ els.speed.value = String(settings.speed);
 els.lefty.checked = settings.lefty;
 
 const avatar = new Avatar(els.canvas);
-let current = { pose: readyPose(settings.lefty) };
+let current = { pose: restPose(settings.lefty) };
 let player = null; // { tl, t0, items, result, chips }
 let lastPlayed = null; // what Replay repeats
 
@@ -148,7 +148,7 @@ function frame() {
   }
   brows += (targetBrows - brows) * Math.min(1, dt * 8);
   avatar.setFace({ ...face, brows });
-  avatar.setPose(current.pose);
+  avatar.setPose(current.pose, dt);
   avatar.render(dt, now);
   requestAnimationFrame(frame);
 }
@@ -234,7 +234,7 @@ els.speed.addEventListener("change", () => {
 els.lefty.addEventListener("change", () => {
   settings.lefty = els.lefty.checked;
   save();
-  if (!player) current.pose = readyPose(settings.lefty);
+  if (!player) current.pose = restPose(settings.lefty);
 });
 els.resetView.addEventListener("click", () => avatar.resetView());
 els.examples.addEventListener("click", (e) => {
@@ -269,6 +269,7 @@ window.aslDebug = {
     const keys = resolveSign(SIGNS[key]?.f || letterSign(key), settings.lefty);
     const k = keys[Math.min(frame, keys.length - 1)];
     avatar.prevElbow = { R: null, L: null };
+    avatar.prevHinge = { R: null, L: null };
     current.pose = { R: k.R, L: k.L };
     return keys.length;
   },

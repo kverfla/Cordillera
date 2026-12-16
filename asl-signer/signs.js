@@ -571,7 +571,8 @@ export const SIGNS = {
   HOT: {
     f: [
       { R: { hs: "claw", at: "mouth", touch: "tips", off: [0, 0, 0.03], palm: "back", fing: "up" } },
-      { d: 0.42, R: { off: [0.1, -0.08, 0.14], palm: "down+fwd", fing: "fwd+out" } },
+      // Twist the claw away from the mouth and drop it, as if throwing off something hot.
+      { d: 0.42, R: { off: [0.11, -0.19, 0.13], palm: "down+out", fing: "fwd" } },
     ],
   },
   COLD: {

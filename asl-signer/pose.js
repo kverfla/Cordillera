@@ -99,9 +99,17 @@ export function poseContact(pose, name) {
   return handWorldPoint(pose, contactPoint(name, handPoints(pose.shape)));
 }
 
+// Standing at rest, before and after signing: arms hanging relaxed at the sides, palms toward
+// the thighs, elbows a little bent.
+const REST = {
+  R: { hs: "relax", at: [0.205, 0.94, 0.035], palm: "in", fing: "down+fwd", touch: "wrist" },
+  L: { hs: "relax", at: [-0.205, 0.94, 0.035], palm: "in", fing: "down+fwd", touch: "wrist" },
+};
+
+// Where the other hand waits while one hand signs: relaxed in front of the waist.
 const READY = {
-  R: { hs: "relax", at: [0.13, 1.0, 0.2], palm: "in+up", fing: "fwd+in", touch: "center" },
-  L: { hs: "relax", at: [-0.13, 1.0, 0.2], palm: "in+up", fing: "fwd+in", touch: "center" },
+  R: { hs: "relax", at: [0.14, 1.02, 0.17], palm: "in", fing: "fwd+in+down", touch: "center" },
+  L: { hs: "relax", at: [-0.14, 1.02, 0.17], palm: "in", fing: "fwd+in+down", touch: "center" },
 };
 
 // spec: authoring description for authoring hand `hand`; mirror: the signer is left-handed,
@@ -162,20 +170,28 @@ export function readyPose(mirror = false) {
   return resolveSign([{ R: READY.R, L: READY.L }], mirror)[0];
 }
 
+export function restPose(mirror = false) {
+  return resolveSign([{ R: REST.R, L: REST.L }], mirror)[0];
+}
+
+const atRest = (p) => p.R.pos[1] < 1.0 && p.L.pos[1] < 1.0;
+
 // ---- Timeline ----------------------------------------------------------------------------
 
 // items: [{ frames, ... }]. Returns keys on an absolute clock and each item's time span.
 export function buildTimeline(items, { speed = 1, mirror = false, from = null } = {}) {
   const keys = [];
   const spans = [];
-  const start = from || readyPose(mirror);
+  const start = from || restPose(mirror);
   let t = 0;
+  // Coming up from the sides takes a moment longer than moving between signs.
+  const firstLead = atRest(start) ? 0.3 : 0;
   keys.push({ t, R: start.R, L: start.L, e: "io", item: -1 });
   items.forEach((item, i) => {
     const sk = item.keys || resolveSign(item.frames, mirror);
     const t0 = t;
     sk.forEach((k, j) => {
-      const d = j === 0 ? (item.lead ?? 0.34) : k.d;
+      const d = j === 0 ? (item.lead ?? 0.34) + (i === 0 ? firstLead : 0) : k.d;
       t += d / speed;
       keys.push({ t, R: k.R, L: k.L, e: k.e, item: i, arc: j === 0 });
     });
@@ -184,26 +200,58 @@ export function buildTimeline(items, { speed = 1, mirror = false, from = null } 
     keys.push({ ...last, t, e: "io", arc: false });
     spans.push({ item: i, t0, t1: t });
   });
-  const end = readyPose(mirror);
+  const end = restPose(mirror);
   t += 0.35 / speed;
   keys.push({ ...keys[keys.length - 1], t, item: -1, arc: false });
-  t += 0.7;
+  t += 0.9;
   keys.push({ t, R: end.R, L: end.L, e: "io", item: -1, arc: true });
   return { keys, spans, duration: t };
 }
 
-const smooth = (u) => u * u * (3 - 2 * u);
+// Minimum-jerk easing: the speed profile of a human reaching movement (smooth start, smooth
+// stop, no sudden change of acceleration).
+const minJerk = (u) => u * u * u * (10 + u * (-15 + 6 * u));
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
-function lerpPose(a, b, u, arc) {
-  let pos = a.pos.map((x, i) => x + (b.pos[i] - x) * u);
-  if (arc) {
+// A key keeps the hand moving through it when it lies inside a continuous path (e:"lin" on
+// both sides, as in circles and arcs); every other key is a hold, reached at rest.
+const flows = (k, j) => j > 0 && j < k.length - 1 && !k[j].arc && k[j].e === "lin" && k[j + 1].e === "lin";
+
+// Velocity of a side's wrist at key j: zero at holds, Catmull-Rom through flowing keys.
+function keyVelocity(k, j, side) {
+  if (!flows(k, j)) return [0, 0, 0];
+  const a = k[j - 1], b = k[j + 1];
+  const dt = b.t - a.t || 1;
+  return v3.mul(v3.sub(b[side].pos, a[side].pos), 1 / dt);
+}
+
+// Cubic Hermite from p0 (velocity v0) to p1 (velocity v1) over a span of `span` seconds.
+function hermite(p0, v0, p1, v1, span, u) {
+  const u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+  return p0.map((x, i) => h00 * x + h10 * span * v0[i] + h01 * p1[i] + h11 * span * v1[i]);
+}
+
+// Between two keys. `move` is a transition into a new sign: there the handshape is formed and
+// the hand turned on the way, finishing before the hand arrives, as signers do.
+function segmentPose(k, i, side, u) {
+  const a = k[i - 1][side], b = k[i][side];
+  const span = k[i].t - k[i - 1].t;
+  const va = keyVelocity(k, i - 1, side), vb = keyVelocity(k, i, side);
+  const still = !va.some((x) => x) && !vb.some((x) => x);
+  const s = still ? minJerk(u) : u; // timing of the path
+  let pos = still ? a.pos.map((x, j) => x + (b.pos[j] - x) * s) : hermite(a.pos, va, b.pos, vb, span, u);
+  const move = k[i].arc;
+  if (move) {
     // Swing forward on the way between signs so hands don't cut through the body.
     const dist = v3.len(v3.sub(b.pos, a.pos));
-    const bulge = Math.min(dist * 0.35, 0.09) * 4 * u * (1 - u);
+    const bulge = Math.min(dist * 0.35, 0.09) * 4 * s * (1 - s);
     pos = v3.add(pos, [0, 0, bulge]);
   }
-  const pivot = a.pivot.map((x, i) => x + (b.pivot[i] - x) * u);
-  return { side: a.side, pos, q: slerp(a.q, b.q, u), shape: lerpShape(a.shape, b.shape, u), pivot };
+  const turn = move ? minJerk(clamp01(u / 0.85)) : s;
+  const form = move ? minJerk(clamp01((u - 0.05) / 0.7)) : s;
+  const pivot = a.pivot.map((x, j) => x + (b.pivot[j] - x) * turn);
+  return { side: a.side, pos, q: slerp(a.q, b.q, turn), shape: lerpShape(a.shape, b.shape, form), pivot };
 }
 
 export function sample(tl, t) {
@@ -211,11 +259,9 @@ export function sample(tl, t) {
   if (t <= 0) return { R: k[0].R, L: k[0].L, item: -1 };
   for (let i = 1; i < k.length; i++) {
     if (t <= k[i].t) {
-      const a = k[i - 1], b = k[i];
-      const span = b.t - a.t;
-      let u = span > 0 ? (t - a.t) / span : 1;
-      if (b.e !== "lin") u = smooth(u);
-      return { R: lerpPose(a.R, b.R, u, b.arc), L: lerpPose(a.L, b.L, u, b.arc), item: b.item };
+      const span = k[i].t - k[i - 1].t;
+      const u = span > 0 ? (t - k[i - 1].t) / span : 1;
+      return { R: segmentPose(k, i, "R", u), L: segmentPose(k, i, "L", u), item: k[i].item };
     }
   }
   const last = k[k.length - 1];
